@@ -1,0 +1,8 @@
+{
+  "name": "Example",
+  "nodes": [
+    { "id": "app", "name": "API", "type": "Service", "x": 0, "y": 0 },
+    { "id": "db", "name": "Orders DB", "type": "Database", "x": 0, "y": 140 }
+  ],
+  "edges": [{ "source": "app", "target": "db", "optional": false }]
+}

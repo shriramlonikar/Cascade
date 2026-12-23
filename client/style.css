@@ -1,0 +1,327 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #0b101a;
+  color: #edf3ff;
+  font:
+    14px "Segoe UI",
+    sans-serif;
+  --border: #283248;
+  --panel: #101724;
+  --blue: #497bff;
+}
+header,
+nav,
+.line,
+button,
+strong,
+.react-flow__node-default {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header,
+nav {
+  padding: 0 22px;
+  border-bottom: 1px solid var(--border);
+  height: 66px;
+  background: var(--panel);
+}
+strong {
+  font-size: 21px;
+  letter-spacing: -1px;
+  margin-right: 32px;
+}
+strong svg {
+  color: #79a3ff;
+  width: 29px;
+  height: 29px;
+}
+header b {
+  color: #92afff;
+  margin-right: 12px;
+}
+nav {
+  height: 58px;
+  background: #0e1521;
+}
+nav button:first-child {
+  font-weight: 600;
+  background: none;
+  border: 0;
+  font-size: 16px;
+  padding: 0;
+}
+.fill {
+  flex: 1;
+}
+button,
+select,
+input,
+.pick {
+  border: 1px solid #303d54;
+  border-radius: 7px;
+  background: #192335;
+  color: #e4ebfb;
+  padding: 9px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+button {
+  justify-content: center;
+  font-size: 13px;
+}
+button:hover,
+.pick:hover {
+  background: #273854;
+}
+button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+button svg {
+  width: 16px;
+  height: 16px;
+}
+.primary {
+  background: #3869ef;
+  border-color: #5784ff;
+  color: white;
+  font-weight: 600;
+}
+.primary:hover {
+  background: #2959de;
+}
+section {
+  display: grid;
+  grid-template-columns: 1fr 310px;
+  height: calc(100dvh - 66px);
+}
+article {
+  display: grid;
+  grid-template-rows: 58px 1fr 160px;
+  min-width: 0;
+  min-height: 0;
+}
+.canvas {
+  position: relative;
+  min-height: 0;
+}
+.legend {
+  position: absolute;
+  right: 22px;
+  top: 16px;
+  font-size: 12px;
+  color: #a5b1cb;
+  pointer-events: none;
+}
+aside,
+footer,
+.modal {
+  padding: 22px;
+  background: var(--panel);
+  overflow: auto;
+}
+aside {
+  border-left: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+footer {
+  border-top: 1px solid var(--border);
+  padding: 12px 22px;
+}
+footer .line {
+  position: sticky;
+  top: -12px;
+  background: var(--panel);
+  padding-bottom: 8px;
+}
+input[type="range"] {
+  width: 32%;
+  accent-color: var(--blue);
+}
+label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+  color: #93a3c0;
+}
+p,
+small {
+  color: #9baac5;
+  line-height: 1.5;
+}
+h2 {
+  font-size: 21px;
+  margin: 12px 0 6px;
+}
+hr {
+  margin: 21px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+select,
+.wide,
+.pick,
+form input {
+  display: flex;
+  width: 100%;
+  margin: 12px 0;
+}
+.wide {
+  padding: 12px;
+}
+.row {
+  margin: 10px 0;
+  gap: 4px;
+}
+.row button {
+  padding: 6px;
+  font-size: 11px;
+}
+h1 {
+  font-size: 32px;
+  margin: 8px 0;
+}
+progress {
+  width: 100%;
+  accent-color: #ff8b62;
+  height: 8px;
+}
+.s0 {
+  --tone: #45d7a5;
+}
+.s1 {
+  --tone: #ffc16c;
+}
+.s2 {
+  --tone: #ff6f7d;
+}
+i {
+  display: inline-block;
+  background: var(--tone);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--tone) 40%, transparent);
+  margin-right: 4px;
+}
+.react-flow__node-default {
+  width: 185px;
+  text-align: left;
+  background: #172236;
+  color: #eef4ff;
+  border: 1px solid #394a64;
+  border-radius: 11px;
+  padding: 13px;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 5px 14px #0003;
+}
+.react-flow__node-default svg {
+  color: #8fb2ff;
+  flex-shrink: 0;
+}
+.react-flow__node-default span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.react-flow__node-default small {
+  display: block;
+  font-weight: 400;
+  margin-top: 2px;
+}
+.react-flow__node-default.s1,
+.react-flow__node-default.s2 {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 12%, #121927);
+}
+.react-flow__node-default.chosen {
+  outline: 2px solid #548aff;
+  outline-offset: 3px;
+}
+.react-flow__handle {
+  background: #8aa4d2;
+  width: 9px;
+  height: 9px;
+  border-color: #172337;
+}
+.react-flow__controls button {
+  background: #202e45;
+  fill: white;
+  border-color: #34425a;
+}
+.event {
+  color: var(--tone);
+  font:
+    13px/1.9 Consolas,
+    monospace;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: #040813bd;
+  display: grid;
+  place-items: center;
+  z-index: 10;
+}
+.modal {
+  width: min(94vw, 500px);
+  max-height: 85vh;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.pick {
+  display: block;
+  text-align: center;
+}
+.pick input {
+  display: none;
+}
+[role="alert"] {
+  position: fixed;
+  bottom: 24px;
+  left: 20px;
+  background: #304261;
+  padding: 16px;
+  z-index: 20;
+  border-radius: 10px;
+  max-width: 80vw;
+  max-height: 40vh;
+  overflow: auto;
+}
+@media (max-width: 900px) {
+  header,
+  nav {
+    padding: 8px;
+    gap: 6px;
+    flex-wrap: wrap;
+    height: auto;
+  }
+  header b,
+  nav small {
+    display: none;
+  }
+  strong {
+    margin-right: 0;
+  }
+  section {
+    display: block;
+    height: auto;
+  }
+  article {
+    grid-template-rows: auto 60vh 145px;
+  }
+  aside {
+    border-top: 1px solid var(--border);
+  }
+  button {
+    padding: 8px;
+  }
+  .legend {
+    top: 4px;
+  }
+}
