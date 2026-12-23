@@ -50,7 +50,7 @@
     @apply flex items-center;
   }
   header {
-    @apply gap-2 px-5 h-16 border-b border-line;
+    @apply gap-2 px-5 h-[52px] border-b border-line;
   }
   strong {
     @apply flex items-center gap-2 text-[22px] font-bold tracking-[-.9px];
@@ -58,7 +58,7 @@
   section {
     display: grid;
     grid-template-columns: 78px minmax(0, 1fr) clamp(305px, 24vw, 365px);
-    height: calc(100dvh - 64px);
+    height: calc(100dvh - 52px);
   }
   nav {
     @apply flex-col border-r border-line py-5 gap-2;
@@ -75,7 +75,7 @@
   }
   article {
     display: grid;
-    grid-template-rows: 70px minmax(0, 1fr) 148px;
+    grid-template-rows: 54px minmax(0, 1fr) 176px;
     min-height: 0;
     min-width: 0;
   }
@@ -83,7 +83,7 @@
     @apply border-l border-line overflow-auto wrap-anywhere;
   }
   footer {
-    @apply overflow-auto border-t border-line px-6 pb-4;
+    @apply flex min-h-0 flex-col border-t border-line px-6;
   }
   b {
     font-weight: 600;
@@ -149,7 +149,7 @@
     @apply w-px h-5 bg-line;
   }
   .inspector-title {
-    @apply h-[70px] px-6 gap-2 font-semibold text-[15px] border-b border-line;
+    @apply h-[54px] px-6 gap-2 font-semibold text-[15px] border-b border-line;
   }
   .inspector-title svg {
     width: 17px;
@@ -264,7 +264,17 @@
     letter-spacing: -0.7px;
   }
   .transport {
-    @apply sticky top-0 bg-white h-16 gap-4;
+    @apply shrink-0 bg-white h-12 gap-4;
+  }
+  .timeline-log {
+    @apply min-h-0 overflow-y-auto wrap-anywhere;
+    scrollbar-width: none;
+  }
+  .timeline-log::-webkit-scrollbar {
+    display: none;
+  }
+  .timeline-log .event {
+    padding-block: 4px;
   }
   .transport button {
     @apply rounded-full bg-slate-100;
@@ -455,10 +465,10 @@ i {
     padding: 14px 19px;
   }
   .inspector-title {
-    height: 58px;
+    height: 50px;
   }
   article {
-    grid-template-rows: 58px minmax(0, 1fr) 118px;
+    grid-template-rows: 50px minmax(0, 1fr) 138px;
   }
   .impact-meter {
     width: 76px;
@@ -477,7 +487,7 @@ i {
   section {
     grid-template-columns: 1fr 300px;
     grid-template-rows: auto 1fr;
-    height: calc(100dvh - 64px);
+    height: calc(100dvh - 52px);
   }
   nav {
     grid-column: 1/-1;
@@ -524,7 +534,7 @@ i {
     height: auto;
   }
   article {
-    grid-template-rows: auto 53vh 124px;
+    grid-template-rows: auto 53vh 154px;
   }
   .toolbar {
     padding: 10px;
@@ -595,7 +605,7 @@ i {
 }
 @media (max-width: 700px) {
   article {
-    grid-template-rows: auto max(520px, 65vh) 125px;
+    grid-template-rows: auto max(520px, 65vh) 154px;
   }
   .keyline {
     left: 14px;
@@ -611,4 +621,23 @@ i {
   .node-name small {
     font-size: 14px;
   }
+}
+.parameter {
+  @apply flex items-center justify-between gap-2 mb-2 text-[13px] font-medium;
+}
+.parameter input {
+  @apply w-24 my-0 px-2 py-1.5 text-right tabular-nums;
+}
+.block-panel form input[type="checkbox"] {
+  @apply w-4 h-4 m-0;
+}
+.block-panel select {
+  @apply bg-white text-[13px] font-medium;
+}
+.react-flow__edge.cut .react-flow__edge-path {
+  stroke-dasharray: 7 6;
+}
+.react-flow__edge.cut text {
+  fill: #98291b;
+  font-weight: 600;
 }

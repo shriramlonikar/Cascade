@@ -52,6 +52,7 @@ export function Canvas({
   set,
   edit,
   select,
+  partition,
   node,
   states,
   seen,
@@ -60,6 +61,7 @@ export function Canvas({
   g: Graph;
   set: React.Dispatch<React.SetStateAction<Graph>>;
   edit: (g: Graph) => void;
+  partition: (source: string, target: string) => void;
   select: (id: string) => void;
   node: Graph["nodes"][number];
   states: Map<string, number>;
@@ -128,8 +130,9 @@ export function Canvas({
         return {
           ...e,
           id: e.source + ":" + e.target,
-          animated: !!hit,
-          className: hit ? "signal" : "",
+          animated: !!hit && !hit.message,
+          label: hit?.message ? "Disconnected" : undefined,
+          className: hit?.message ? "cut" : hit ? "signal" : "",
           style: {
             stroke,
             strokeWidth: hit ? 2.6 : 1.7,
@@ -163,6 +166,9 @@ export function Canvas({
         nodesDraggable={!active && !pan}
         nodesConnectable={!active && !pan}
         elementsSelectable={false}
+        onEdgeClick={(_, e) => {
+          if (!active && !pan) partition(e.source, e.target);
+        }}
         onNodeClick={(_, n) => select(n.id)}
         onNodeDragStop={(_, n) => {
           select(n.id);

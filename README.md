@@ -42,3 +42,20 @@ Run npm test for unit tests. With Chrome installed and Cascade running, node smo
 [Activity 1 — architecture review](docs/CODE0_USAGE.md) covers how Code0 helped identify four issues and how they were independently verified. Simulations can run while MongoDB is offline. Unsaved timelines are temporary and will not be added to history automatically.
 
 [Activity 2 — architecture discovery](docs/CODE0_USAGE.md#2-package-aware-architecture-discovery) describes Code0’s design guidance for separating services and filtering false positives, followed by independent implementation and browser verification.
+
+## Failure injection
+
+Select Order Service in Commerce platform to try all six scenarios. The inspector filters choices by service type. Click a connection to preselect its network partition. The graph and logs model a single injected fault at a time.
+
+| Scenario | Simulated rule |
+| --- | --- |
+| Service crash | Immediate failure |
+| High latency | Immediate degradation. A response time at or above the deadline fails at the deadline, rounded up to a whole second. |
+| Request timeout | Requests stall immediately, then fail after the chosen wait. |
+| Network partition | Cut one directed connection. Its consumer fails for a required link or degrades for an optional link. Other clients retain access to the dependency. |
+| CPU overload | Immediate degradation. A peak of 95% or above causes failure at three seconds. Available on managed backend components. |
+| Rate limiting | Degrade for partial rejection, fail for 100% rejection. Available on gateways, services and external APIs. |
+
+Each hop takes one simulated second. These thresholds are modeling assumptions. No real requests, resource loads or network changes occur. Auto-recovery is optional. At the chosen second all affected nodes recover simultaneously and pending events are cancelled, including events due at that second. The inspector shows current impact. Stored totals count services affected or failed at any point. History replays stored events, including older runs without a fault configuration.
+
+With Chrome and MongoDB running, run node smoke-faults.mjs to exercise six demo incidents and replay.

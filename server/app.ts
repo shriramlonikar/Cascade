@@ -2,7 +2,8 @@ import express from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { graph } from "../shared/graph";
-import { simulate } from "./engine";
+import { fault, valid } from "../shared/fault";
+import { scenario, simulate } from "./engine";
 import { Incident, Design } from "./models";
 export const app = express();
 app.use(express.json({ limit: "128kb" }));
@@ -12,11 +13,9 @@ app.get("/api/health", (_, res) =>
 for (const path of ["/api/history", "/api/designs"]) {
   app.use(path, (_, res, next) => {
     if (mongoose.connection.readyState !== 1)
-      return res
-        .status(503)
-        .json({
-          error: "Storage unavailable. Try again when MongoDB reconnects.",
-        });
+      return res.status(503).json({
+        error: "Storage unavailable. Try again when MongoDB reconnects.",
+      });
     next();
   });
 }
@@ -49,17 +48,31 @@ app.post("/api/run", async (req, res) => {
   const {
     graph: g,
     root,
-    level,
+    ...input
   } = z
-    .object({
-      graph,
-      root: z.string(),
-      level: z.union([z.literal(1), z.literal(2)]),
-    })
+    .union([
+      z.strictObject({ graph, root: z.string(), fault }),
+      z.strictObject({
+        graph,
+        root: z.string(),
+        level: z.union([z.literal(1), z.literal(2)]),
+      }),
+    ])
     .parse(req.body);
-  if (!g.nodes.some((n) => n.id === root))
-    return res.status(400).json({ error: "Unknown service" });
-  const result = { graph: g, ...simulate(g, root, level), created: new Date() };
+  if (
+    !g.nodes.some((n) => n.id === root) ||
+    ("fault" in input && !valid(g, root, input.fault))
+  )
+    return res
+      .status(400)
+      .json({ error: "Invalid service or dependency for this failure" });
+  const result = {
+    graph: g,
+    created: new Date(),
+    ...("fault" in input
+      ? { fault: input.fault, ...scenario(g, root, input.fault) }
+      : simulate(g, root, input.level)),
+  };
   try {
     if (mongoose.connection.readyState === 1) {
       const incident = await Incident.create(result);

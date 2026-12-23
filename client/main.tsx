@@ -1,3 +1,5 @@
+import { FailureForm } from "./FailureForm";
+import { type Fault, labels, describe } from "../shared/fault";
 import { api } from "./api";
 import { Timeline, usePlayback, status, type Event } from "./Timeline";
 import { Canvas, icons, Glyph, fit } from "./Canvas";
@@ -9,12 +11,9 @@ import {
   Workflow,
   Upload,
   Pencil,
-  Unplug,
-  Timer,
   SlidersHorizontal,
   ArrowUpRight,
   CircleHelp,
-  Zap,
   Plus,
   History,
   FolderOpen,
@@ -29,7 +28,7 @@ import {
 import { demo, discover } from "./discovery";
 import { graph, type Graph } from "../shared/graph";
 import "./style.css";
-type Run = { graph: Graph; events: Event[]; created: string };
+type Run = { fault?: Fault; graph: Graph; events: Event[]; created: string };
 type Risk = { name: string; failed: number; affected: number; id: string };
 function App() {
   const [g, set] = useState(demo),
@@ -38,7 +37,8 @@ function App() {
   const { states, active, start, restore } = playback;
   const [mode, show] = useState(""),
     [message, tell] = useState(""),
-    [fault, choose] = useState(2),
+    [edge, pick] = useState(""),
+    [current, record] = useState<Fault>(),
     [saved, list] = useState<Run[]>([]),
     [risk, rank] = useState<Risk[]>([]);
   const [evidence, info] = useState(new Map<string, string>()),
@@ -64,6 +64,8 @@ function App() {
     set(next);
     select(history[0]?.id ?? next.nodes[0].id);
     start(history);
+    pick("");
+    record(undefined);
     show("");
     info(found);
     confirm(!!found.size);
@@ -230,10 +232,17 @@ function App() {
             g={g}
             set={set}
             edit={edit}
-            select={select}
+            select={(id) => {
+              select(id);
+              pick("");
+            }}
+            partition={(source, target) => {
+              select(source);
+              pick(source + ":" + target);
+            }}
             node={node}
             states={states}
-            seen={playback.seen}
+            seen={playback.seen.filter((e) => states.has(e.id))}
             active={active || busy}
           />
           <Timeline playback={playback} name={name} />
@@ -359,40 +368,51 @@ function App() {
                 </button>
               </>
             ) : active ? (
-              <button className="wide" onClick={restore}>
-                <RotateCcw />
-                Restore all
-              </button>
-            ) : (
               <>
-                <h3>Failure injection</h3>
-                <div className="faults">
-                  <button aria-pressed={fault === 2} onClick={() => choose(2)}>
-                    <Unplug />
-                    Service crash
-                  </button>
-                  <button aria-pressed={fault === 1} onClick={() => choose(1)}>
-                    <Timer />
-                    High latency
+                <h3>{current ? labels[current.kind] : "Incident replay"}</h3>
+                {current && (
+                  <p>
+                    {current.kind === "partition"
+                      ? name(playback.seen[0]?.id) +
+                        " → " +
+                        name(current.target)
+                      : describe(current)}{" "}
+                    ·{" "}
+                    {current.duration
+                      ? "Recovery at " + current.duration + "s"
+                      : "Manual recovery"}
+                  </p>
+                )}
+                {states.size === 0 && (
+                  <p role="status">All services recovered.</p>
+                )}
+                <div className="mt-3">
+                  <button
+                    className="wide"
+                    onClick={() => {
+                      restore();
+                      pick("");
+                    }}
+                  >
+                    <RotateCcw />
+                    {states.size ? "Restore all" : "Exit replay"}
                   </button>
                 </div>
-                <button
-                  className="primary wide"
-                  onClick={() =>
-                    task(async () => {
-                      const run = await api("run", {
-                        graph: g,
-                        root: node.id,
-                        level: fault,
-                      });
-                      start(run.events, run.persisted);
-                    })
-                  }
-                >
-                  <Zap />
-                  Inject failure
-                </button>
               </>
+            ) : (
+              <FailureForm
+                key={node.id + edge + JSON.stringify(g.edges)}
+                node={node}
+                edge={edge}
+                g={g}
+                inject={(root, fault) =>
+                  task(async () => {
+                    const run = await api("run", { graph: g, root, fault });
+                    record(fault);
+                    start(run.events, run.persisted);
+                  })
+                }
+              />
             )}
           </div>
           <div className="block-panel">
@@ -455,8 +475,9 @@ function App() {
                   offline.
                 </p>
                 <p>
-                  Inject a failure and scrub the timeline. Restore all returns
-                  to editing.
+                  Click a connection to set up a network partition. Inject a
+                  failure and scrub the timeline. Restore all returns to
+                  editing.
                 </p>
               </>
             ) : mode === "Import" ? (
@@ -559,8 +580,12 @@ function App() {
                   <button
                     key={i}
                     className="wide"
-                    onClick={() => load(r.graph, r.events)}
+                    onClick={() => {
+                      load(r.graph, r.events);
+                      record(r.fault);
+                    }}
                   >
+                    {r.fault && labels[r.fault.kind] + " · "}
                     {r.graph.name} · {new Date(r.created).toLocaleString()}
                     <ChevronRight />
                   </button>

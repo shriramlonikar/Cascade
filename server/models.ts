@@ -1,6 +1,7 @@
 import mongoose, { Schema } from "mongoose";
 import { graph } from "../shared/graph";
-import { simulate } from "./engine";
+import { fault, valid } from "../shared/fault";
+import { scenario, simulate } from "./engine";
 import { isDeepStrictEqual } from "node:util";
 
 const snapshot = {
@@ -19,7 +20,8 @@ const eventSchema = new Schema(
     id: { type: String, required: true },
     time: { type: Number, required: true, min: 0, validate: Number.isInteger },
     cause: { type: String, default: "" },
-    level: { type: Number, required: true, enum: [1, 2] },
+    level: { type: Number, required: true, enum: [0, 1, 2] },
+    message: String,
   },
   { _id: false, strict: "throw" },
 );
@@ -27,6 +29,7 @@ const incidentSchema = new Schema(
   {
     graph: snapshot,
     created,
+    fault: Schema.Types.Mixed,
     events: { type: [eventSchema], required: true },
     affected: { type: Number, required: true, min: 1, max: 50 },
     failed: { type: Number, required: true, min: 0, max: 50 },
@@ -42,7 +45,17 @@ incidentSchema.pre("validate", function () {
     this.invalidate("events", "Missing or invalid root");
     return;
   }
-  const result = simulate(g.data, first.id, first.level);
+  const parsed = fault.optional().safeParse(this.fault);
+  if (
+    !parsed.success ||
+    (parsed.data ? !valid(g.data, first.id, parsed.data) : !first.level)
+  ) {
+    this.invalidate("fault", "Invalid failure configuration");
+    return;
+  }
+  const result = parsed.data
+    ? scenario(g.data, first.id, parsed.data)
+    : simulate(g.data, first.id, first.level);
   if (!isDeepStrictEqual(this.toObject().events, result.events))
     this.invalidate("events", "Timeline does not match graph");
   if (this.affected !== result.affected)

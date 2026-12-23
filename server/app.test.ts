@@ -70,3 +70,26 @@ it("returns the timeline if a connected database rejects a write", async () => {
   });
   expect(write).toHaveBeenCalledOnce();
 });
+
+it("rejects invalid configuration and mismatched services", async () => {
+  for (const fault of [
+    { kind: "cpu", usage: 110, duration: 0 },
+    { kind: "rate", rejected: 10, duration: 0 },
+    { kind: "partition", target: "stock", duration: 0 },
+    { kind: "crash", duration: -1 },
+  ]) {
+    expect(
+      (await request("run", { graph: demo, root: "db", fault })).status,
+    ).toBe(400);
+  }
+});
+it("verifies a saved timed failure against its configuration", async () => {
+  const fault = { kind: "timeout", wait: 2, duration: 10 };
+  const { data } = await request("run", { graph: demo, root: "db", fault });
+  const { persisted, ...incident } = data;
+  expect(persisted).toBe(false);
+  await new Incident(incident).validate();
+  await expect(
+    new Incident({ ...incident, fault: { ...fault, wait: 3 } }).validate(),
+  ).rejects.toThrow();
+});
