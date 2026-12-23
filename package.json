@@ -1,0 +1,1 @@
+{"name":"cascade","private":true,"type":"module","scripts":{"dev":"tsx server/index.ts","test":"vitest run","build":"tsc && vite build client","start":"tsx server/index.ts --production"}}
