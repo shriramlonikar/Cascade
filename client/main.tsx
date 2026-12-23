@@ -1,30 +1,19 @@
+import { api } from "./api";
+import { Timeline, usePlayback, status, type Event } from "./Timeline";
+import { Canvas, icons } from "./Canvas";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  ReactFlow,
-  Controls,
-  Background,
-  MarkerType,
-  ReactFlowProvider,
-  useReactFlow,
-} from "@xyflow/react";
+import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
   Layers,
-  Database,
-  Globe,
-  Server,
-  Cloud,
   Zap,
   Plus,
   History,
   FolderOpen,
   Download,
   Save,
-  Activity,
   RotateCcw,
-  Play,
-  Pause,
   Trash2,
   X,
   ChartNoAxesColumn,
@@ -33,39 +22,13 @@ import {
 import { demo, discover } from "./discovery";
 import { graph, type Graph } from "../shared/graph";
 import "./style.css";
-type Event = { id: string; time: number; level: number; cause: string };
 type Run = { graph: Graph; events: Event[]; created: string };
 type Risk = { name: string; failed: number; affected: number; id: string };
-const status = ["Healthy", "Degraded", "Failed"];
-const icons: Record<string, typeof Server> = {
-  Database,
-  Frontend: Globe,
-  External: Cloud,
-  Service: Server,
-  Cache: Layers,
-  Gateway: Activity,
-};
-async function api(path: string, data?: unknown) {
-  const r = await fetch(
-    "/api/" + path,
-    data
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        }
-      : {},
-  );
-  const json = await r.json();
-  if (!r.ok) throw Error(json.error);
-  return json;
-}
 function App() {
   const [g, set] = useState(demo),
-    [selected, select] = useState("db"),
-    [events, log] = useState<Event[]>([]),
-    [time, seek] = useState(0),
-    [playing, play] = useState(false);
+    [selected, select] = useState("db");
+  const playback = usePlayback();
+  const { states, active, start, restore } = playback;
   const [mode, show] = useState(""),
     [message, tell] = useState(""),
     [fault, choose] = useState(2),
@@ -75,34 +38,16 @@ function App() {
     [review, confirm] = useState(false),
     [busy, lock] = useState(false);
   const flow = useReactFlow();
-  const end = events.at(-1)?.time ?? 0,
-    active = events.length > 0;
-  useEffect(() => {
-    if (!playing) return;
-    if (time >= end) {
-      play(false);
-      return;
-    }
-    const t = setTimeout(() => seek(time + 1), 950);
-    return () => clearTimeout(t);
-  }, [playing, time, end]);
   useEffect(() => {
     if (message) {
       const t = setTimeout(() => tell(""), 5000);
       return () => clearTimeout(t);
     }
   }, [message]);
-  const seen = events.filter((e) => e.time <= time);
-  const states = new Map(seen.map((e) => [e.id, e.level]));
   const node = g.nodes.find((n) => n.id === selected) ?? g.nodes[0];
   const name = (id: string) => g.nodes.find((n) => n.id === id)?.name;
   const incoming = g.edges.filter((e) => e.target === node.id);
   const outgoing = g.edges.filter((e) => e.source === node.id);
-  function restore() {
-    log([]);
-    seek(0);
-    play(false);
-  }
   function load(
     data: Graph,
     history: Event[] = [],
@@ -111,9 +56,7 @@ function App() {
     const next = graph.parse(data);
     set(next);
     select(history[0]?.id ?? next.nodes[0].id);
-    restore();
-    log(history);
-    play(!!history.length);
+    start(history);
     show("");
     info(found);
     confirm(!!found.size);
@@ -164,31 +107,10 @@ function App() {
       show(tab);
     });
   }
-  const nodes = g.nodes.map((n, i) => {
-    const Icon = icons[n.type] ?? Server,
-      level = states.get(n.id) || 0;
-    return {
-      id: n.id,
-      position: { x: n.x ?? (i % 3) * 225, y: n.y ?? Math.floor(i / 3) * 128 },
-      className: "s" + level + (node.id === n.id ? " chosen" : ""),
-      data: {
-        label: (
-          <>
-            <Icon size={20} />
-            <span>
-              {n.name}
-              <small>{n.type}</small>
-            </span>
-            <i title={status[level]} />
-          </>
-        ),
-      },
-    };
-  });
   return (
     <main>
-      <header>
-        <strong>
+      <header className="flex flex-wrap items-center gap-2 border-b border-divider bg-panel p-2 desktop:h-[66px] desktop:px-5 desktop:gap-2.5 [&>b]:hidden desktop:[&>b]:block [&>b]:text-blue-300">
+        <strong className="flex items-center gap-2.5 text-xl font-bold tracking-tight desktop:mr-8 [&>svg]:size-7 [&>svg]:text-blue-400">
           <Layers />
           Cascade
         </strong>
@@ -197,7 +119,7 @@ function App() {
           <History />
           History
         </button>
-        <span className="fill" />
+        <span className="flex-1" />
         <button onClick={() => library("designs")}>
           <FolderOpen />
           Saved
@@ -220,9 +142,9 @@ function App() {
           Save
         </button>
       </header>
-      <section>
-        <article>
-          <nav>
+      <section className="desktop:grid desktop:grid-cols-[1fr_310px] desktop:h-[calc(100dvh-66px)]">
+        <article className="grid min-w-0 min-h-0 grid-rows-[auto_60vh_145px] desktop:grid-rows-[58px_1fr_160px]">
+          <nav className="flex items-center flex-wrap gap-2 p-2 desktop:px-5 border-b border-divider bg-[#0e1521] [&>small]:hidden desktop:[&>small]:block [&>button:first-child]:text-base [&>button:first-child]:font-semibold [&>button:first-child]:bg-transparent [&>button:first-child]:border-0 [&>button:first-child]:p-0">
             <button
               title="Rename architecture"
               disabled={active}
@@ -234,7 +156,7 @@ function App() {
               {g.name} ▾
             </button>
             <small>{g.nodes.length} services</small>
-            <span className="fill" />
+            <span className="flex-1" />
             <button disabled={active} onClick={() => show("Add service")}>
               <Plus />
               Service
@@ -252,101 +174,26 @@ function App() {
               Analyze all
             </button>
           </nav>
-          <div className="canvas">
-            <ReactFlow
-              nodes={nodes}
-              edges={g.edges.map((e) => {
-                const hit = seen.some(
-                  (a) => a.id === e.source && a.cause === e.target,
-                );
-                return {
-                  ...e,
-                  id: e.source + ":" + e.target,
-                  type: "smoothstep",
-                  animated: hit,
-                  style: {
-                    stroke: hit ? "#f69959" : "#536686",
-                    strokeWidth: 2,
-                    strokeDasharray: e.optional ? "5 5" : undefined,
-                  },
-                  markerEnd: { type: MarkerType.ArrowClosed, color: "#849aba" },
-                };
-              })}
-              fitView
-              fitViewOptions={{ padding: 0.12 }}
-              minZoom={0.2}
-              nodesDraggable={!active}
-              nodesConnectable={!active}
-              onNodeClick={(_, n) => select(n.id)}
-              onNodeDrag={(_, n) =>
-                set((prev) => ({
-                  ...prev,
-                  nodes: prev.nodes.map((a) =>
-                    a.id === n.id ? { ...a, ...n.position } : a,
-                  ),
-                }))
-              }
-              onConnect={(c) =>
-                edit({
-                  ...g,
-                  edges: [
-                    ...g.edges,
-                    { source: c.source, target: c.target, optional: false },
-                  ],
-                })
-              }
-            >
-              <Background color="#35425b" gap={18} />
-              <Controls showInteractive={false} />
-            </ReactFlow>
-            <div className="legend">→ Required　┄ Optional</div>
-          </div>
-          <footer>
-            <div className="line">
-              <b>Event timeline</b>
-              <span className="fill" />
-              <button
-                disabled={!active}
-                onClick={() => {
-                  if (time === end) seek(0);
-                  play(!playing);
-                }}
-              >
-                {playing ? <Pause /> : <Play />}
-              </button>
-              <input
-                aria-label="Replay time"
-                type="range"
-                min="0"
-                max={end}
-                value={time}
-                disabled={!end}
-                onChange={(e) => {
-                  play(false);
-                  seek(+e.target.value);
-                }}
-              />
-              T+{time}s
-            </div>
-            {!active && (
-              <p>Ready to simulate. Select a service and inject a failure.</p>
-            )}
-            {[...seen].reverse().map((e, i) => (
-              <div className={"event s" + e.level} key={i}>
-                T+{e.time}s　 <b>{name(e.id)}</b> · {status[e.level]}{" "}
-                {e.cause ? "via " + name(e.cause) : "· injected"}
-              </div>
-            ))}
-          </footer>
+          <Canvas
+            g={g}
+            set={set}
+            edit={edit}
+            select={select}
+            node={node}
+            states={states}
+            seen={playback.seen}
+            active={active || busy}
+          />
+          <Timeline playback={playback} name={name} />
         </article>
-        <aside>
+        <aside className="overflow-auto bg-panel p-5 border-divider border-t desktop:border-l desktop:border-t-0 wrap-anywhere">
           <label>Service inspector</label>
           <h2>{node.name}</h2>
           <p className={"s" + (states.get(node.id) || 0)}>
             <i /> {status[states.get(node.id) || 0]} · {node.type}
           </p>
           {!active && (
-            <div className="line">
+            <div className="flex items-center gap-2.5">
               <button
                 onClick={() => {
                   const name = prompt("Service name", node.name);
@@ -381,9 +228,12 @@ function App() {
           <hr />
           <label>Depends on · {outgoing.length}</label>
           {outgoing.map((e) => (
-            <div className="line row" key={e.target}>
+            <div
+              className="flex items-center gap-1 my-2.5 [&>button]:p-1.5 [&>button]:text-[11px]"
+              key={e.target}
+            >
               {name(e.target)}
-              <span className="fill" />
+              <span className="flex-1" />
               <button
                 disabled={active}
                 onClick={() =>
@@ -455,9 +305,7 @@ function App() {
                       root: node.id,
                       level: fault,
                     });
-                    log(run.events);
-                    seek(0);
-                    play(true);
+                    start(run.events, run.persisted);
                   })
                 }
               >
@@ -484,9 +332,9 @@ function App() {
       {mode && (
         <div className="overlay">
           <div className="modal">
-            <div className="line">
+            <div className="flex items-center gap-2.5">
               <h2>{mode}</h2>
-              <span className="fill" />
+              <span className="flex-1" />
               <button onClick={() => show("")}>
                 <X />
               </button>
@@ -572,7 +420,7 @@ function App() {
                     }}
                   >
                     {r.name}
-                    <span className="fill" />
+                    <span className="flex-1" />
                     {r.failed} failed · {r.affected} affected
                   </button>
                 ))}
@@ -596,7 +444,14 @@ function App() {
         </div>
       )}
       {busy && <div className="overlay">Working…</div>}
-      {message && <div role="alert">{message}</div>}
+      {message && (
+        <div
+          role="alert"
+          className="fixed bottom-6 left-5 z-20 rounded-xl bg-slate-700 p-4 max-w-[80vw] max-h-[40vh] overflow-auto"
+        >
+          {message}
+        </div>
+      )}
     </main>
   );
 }

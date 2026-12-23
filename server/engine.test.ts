@@ -40,3 +40,20 @@ it("rejects missing roots", () =>
   expect(() => simulate(demo, "unknown")).toThrow());
 it("keeps latency below failure", () =>
   expect(simulate(demo, "db", 1).failed).toBe(0));
+it("merges simultaneous competing signals independently of input order", () => {
+  const edges = [
+    { source: "auth", target: "db" },
+    { source: "orders", target: "db" },
+    { source: "api", target: "auth", optional: true },
+    { source: "api", target: "orders" },
+    { source: "web", target: "api" },
+  ];
+  const run = () => simulate(graph.parse({ ...demo, edges }), "db");
+  const forward = run();
+  expect(forward.events.filter((e) => e.id === "api")).toEqual([
+    { id: "api", level: 2, time: 2, cause: "orders" },
+  ]);
+  expect(forward.failed).toBe(5);
+  edges.reverse();
+  expect(run()).toEqual(forward);
+});

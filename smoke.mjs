@@ -7,10 +7,17 @@ try {
   p.on("pageerror", (e) => console.error(e.message));
   await p.goto("http://127.0.0.1:5173");
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
+  const created = p.waitForResponse((r) => r.url().endsWith("/api/run"));
   await click("Inject failure");
+  const run = await (await created).json();
+  assert.equal(run.persisted, true);
   await p.getByText("5 of 8 services affected").waitFor();
   await click("Restore all");
+  const history = p.waitForResponse((r) => r.url().endsWith("/api/history"));
   await click("History");
+  const latest = (await (await history).json())[0];
+  assert.equal(latest._id, run._id);
+  assert.deepEqual(latest.events, run.events);
   await p.locator(".modal .wide").first().click();
   await p.getByText("5 of 8 services affected").waitFor();
   await click("Restore all");

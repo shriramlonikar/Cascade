@@ -30,3 +30,7 @@ Browser scanner uses package dependencies and simple import patterns. It merges 
 
 ## Verification
 Run npm test for unit tests. With Chrome installed and Cascade running, node smoke.mjs exercises simulation and history and creates one demo incident. See [Code0 review log](docs/CODE0_USAGE.md).
+
+## Code0 development experience
+
+[Activity 1 — architecture review](docs/CODE0_USAGE.md) covers how Code0 helped identify four issues and how they were independently verified. Simulations can run while MongoDB is offline. Unsaved timelines are temporary and will not be added to history automatically.
