@@ -345,9 +345,9 @@ function App() {
               <>
                 <label>Review inferred architecture</label>
                 <p>
-                  Services are grouped by package. Check inferred links and add
-                  missing connections across packages before sending the graph
-                  to the local API.
+                  Check inferred services and dependencies. Add any missing
+                  connections across packages before sending the graph to the
+                  local API.
                 </p>
                 {[...evidence].map(([k, v]) => (
                   <p key={k}>
@@ -463,7 +463,7 @@ function App() {
               <>
                 <p>Replaces the canvas. Save your edits first.</p>
                 <label className="pick">
-                  Local project folder
+                  <FolderOpen /> Local project folder
                   <input
                     type="file"
                     {...{ webkitdirectory: "" }}
@@ -474,8 +474,9 @@ function App() {
                   />
                 </label>
                 <p>
-                  Scans supported JavaScript and TypeScript imports and package
-                  manifests in this browser. No source upload.
+                  Choose the project root to include both frontend and backend.
+                  Supports JavaScript, TypeScript and Python FastAPI. Files are
+                  scanned in your browser without uploading source code.
                 </p>
                 <label className="pick">
                   Cascade JSON

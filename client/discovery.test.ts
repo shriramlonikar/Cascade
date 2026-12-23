@@ -127,3 +127,84 @@ it("rejects oversize graphs clearly", async () => {
   ]).flat();
   await expect(discover(files)).rejects.toThrow("50 services");
 });
+
+const pyApp =
+  "from fastapi import FastAPI, APIRouter\napp = FastAPI()\nrouter=APIRouter(prefix='/api/v1')";
+const webFiles = [
+  source("web/package.json", '{"dependencies":{"next":"1","react":"1"}}'),
+  source("web/index.tsx", "import React from 'react'"),
+  source(
+    "web/next.config.ts",
+    "export default { async rewrites(){return [{source:'/api/v1/:path*',destination:'http://localhost:8000/api/v1/:path*'}]} }",
+  ),
+];
+it("connects a unique Next.js proxy to FastAPI and its PostgreSQL database", async () => {
+  const files = [
+    ...webFiles,
+    source(
+      "backend/pyproject.toml",
+      'dependencies = [\n "psycopg[binary]>=3.2"\n]',
+    ),
+    source("backend/app/main.py", pyApp),
+    source(
+      "backend/core/db.py",
+      "engine = create_engine(settings.database_url)",
+    ),
+    source("backend/.env", "SECRET=private"),
+  ];
+  const { g, found } = await discover(files);
+  const names = g.nodes.map((n) => n.name);
+  expect(names).toEqual([
+    "FastAPI · backend",
+    "PostgreSQL · backend",
+    "Next.js · web",
+  ]);
+  expect(g.edges).toEqual([
+    { source: "n0", target: "n1", optional: false },
+    { source: "n2", target: "n0", optional: false },
+  ]);
+  expect(JSON.stringify([g, ...found])).not.toContain("private");
+  expect((await discover(files.reverse())).g).toEqual(g);
+});
+it("detects standalone FastAPI without assuming declared drivers are used", async () => {
+  const { g } = await discover([
+    source("requirements.txt", "fastapi\npsycopg2-binary"),
+    source("main.py", pyApp),
+    source(".venv/tool.py", "engine = create_engine('postgresql://private')"),
+  ]);
+  expect(g.nodes.map((n) => n.name)).toEqual(["FastAPI"]);
+});
+it("keeps connection values private and recognizes SQLite, Redis and Mongo clients", async () => {
+  const { g, found } = await discover([
+    source("main.py", pyApp),
+    source(
+      "db.py",
+      "import redis\nfrom pymongo import MongoClient\nclient=MongoClient('private')\ncache=redis.from_url('private')\nengine=create_engine('sqlite:///private')",
+    ),
+    source("requirements.txt", "psycopg"),
+  ]);
+  expect(g.nodes.map((n) => n.name)).toEqual([
+    "FastAPI",
+    "SQLite",
+    "MongoDB",
+    "Redis",
+  ]);
+  expect(g.edges.filter((e) => e.optional)).toHaveLength(1);
+  expect(JSON.stringify([g, ...found])).not.toContain("private");
+});
+it("leaves ambiguous proxies unconnected", async () => {
+  const { g } = await discover([
+    ...webFiles,
+    ...["a", "b"].flatMap((dir) => [
+      source(dir + "/requirements.txt", "fastapi"),
+      source(dir + "/main.py", pyApp),
+    ]),
+  ]);
+  expect(g.nodes).toHaveLength(3);
+  expect(g.edges).toHaveLength(0);
+});
+it("ignores FastAPI examples in docstrings and comments", async () => {
+  await expect(
+    discover([source("main.py", '"""' + pyApp + '"""\n# app=FastAPI()')]),
+  ).rejects.toThrow("No supported");
+});
