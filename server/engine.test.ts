@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { simulate } from "./engine";
+import { simulate } from "../shared/engine";
 import { demo } from "../client/discovery";
 import { graph } from "../shared/graph";
 it("limits a database crash to its consumers", () => {
@@ -58,7 +58,7 @@ it("merges simultaneous competing signals independently of input order", () => {
   expect(run()).toEqual(forward);
 });
 
-import { scenario } from "./engine";
+import { scenario } from "../shared/engine";
 import type { Fault } from "../shared/fault";
 const run = (f: Fault, root = "orders") => scenario(demo, root, f);
 it("keeps service crash compatible with the immediate failure graph", () => {

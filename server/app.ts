@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import { graph } from "../shared/graph";
 import { fault, valid } from "../shared/fault";
-import { scenario, simulate } from "./engine";
+import { scenario, simulate } from "../shared/engine";
 import { Incident, Design } from "./models";
 export const app = express();
 app.use(express.json({ limit: "128kb" }));

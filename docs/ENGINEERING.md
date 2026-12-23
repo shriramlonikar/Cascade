@@ -4,7 +4,7 @@
 
 ## How a failure travels
 
-The arrow `orders → inventory` means Orders uses Inventory. To find who is affected when Inventory fails, [the engine](../server/engine.ts) builds a reverse adjacency list. It starts at the injected service and processes all effects at the same simulated second together.
+The arrow `orders → inventory` means Orders uses Inventory. To find who is affected when Inventory fails, [the engine](../shared/engine.ts) builds a reverse adjacency list. It starts at the injected service and processes all effects at the same simulated second together.
 
 1. A failed required dependency fails its consumer. An optional dependency can degrade its consumer. Degradation spreads as degradation.
 2. The strongest simultaneous signal wins. For equally severe signals, the engine keeps the lexicographically smallest immediate cause. This gives a stable replay but omits alternative simultaneous causes.
@@ -58,6 +58,14 @@ Expect two failures. The first event is `db` at zero seconds. The second is `app
 
 A successful insert returns HTTP 201 with `persisted: true`. When storage is unavailable a valid run can return HTTP 200 with `persisted: false`. The UI marks it unsaved. History and design routes return 503 while disconnected. Invalid graphs, missing roots and invalid fault settings return 400. The legacy `level` input remains supported for older clients.
 
+## Replay and partition safeguards
+
+The [history reader](../shared/replay.ts) checks each record independently in the browser. It validates graph endpoints and fields before computing the expected events. It compares timestamps, service IDs, severity, causes, messages and cumulative counts. Independent events within a single tick can appear in a different order. Compatible legacy incidents without failure settings use the initial severity. Playback uses the original stored events.
+
+An invalid record is skipped with a count in the dialog. Other valid records remain available. The reader never rewrites MongoDB. There is no engine version on older incidents, so valid records from incompatible rule sets may also be skipped.
+
+Selecting a different service, including through **Used by**, clears the previous partition target. Choosing **Network partition** manually requires an explicit connection before injection. Clicking an edge sets the precise consumer and dependency, even if the same edge is clicked again after changing the dropdown.
+
 ## Discovery
 
 [Folder discovery](../client/discovery.ts) groups files by the nearest package manifest. The TypeScript parser is loaded on demand for JS and TS files. It checks imports and literal module calls. Comments, type-only imports and dependency declarations alone do not create service nodes.
@@ -70,11 +78,13 @@ Files larger than 300,000 bytes are skipped. The total scan limit is 12,000,000 
 
 From the repository root, run `npm test` and `npm run build`. The build runs the TypeScript checker and bundles the client. The automated suite uses local fixtures, ephemeral HTTP listeners and model validation. It does not require a live MongoDB instance.
 
-| Suite | Tests at d1bf7f2 | Coverage |
+| Suite | Tests | Coverage |
 | --- | ---: | --- |
 | [Engine](../server/engine.test.ts) | 14 | Cycles, simultaneous signals, failure thresholds, partitions and recovery |
 | [Discovery](../client/discovery.test.ts) | 14 | Package ownership, ignored files, evidence, FastAPI and proxy matching |
 | [API and models](../server/app.test.ts) | 5 | Request errors, offline operation, rejected writes and invalid snapshots |
+
+The [replay suite](../shared/replay.test.ts) adds five tests for a total of 38. It covers mixed valid and invalid records, dangling edges, malformed events, recovery and ordering within a tick.
 
 The simulated write failure intentionally logs `Incident write failed Error` during the test. Check the Vitest pass count.
 
@@ -84,11 +94,14 @@ For end-to-end checks, install Google Chrome, start the application with a dedic
 node smoke.mjs
 node smoke-import.mjs
 node smoke-faults.mjs
+node smoke-review.mjs
 ```
 
 - [Core workflow](../smoke.mjs) checks that MongoDB returns the saved incident ID and events, replays the incident and checks graph visibility during dragging.
 - [Folder import](../smoke-import.mjs) generates two temporary services, verifies that no data is posted before confirmation and inspects the analysis request.
 - [Fault scenarios](../smoke-faults.mjs) exercises all six scenarios, edge selection, recovery, rewind and replay.
+
+[Review regressions](../smoke-review.mjs) checks service navigation, explicit link selection, reselecting a canvas edge, and a mocked history response containing one invalid and one valid legacy record. The mock is limited to this browser session.
 
 ## Troubleshooting
 

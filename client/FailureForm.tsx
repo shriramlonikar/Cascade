@@ -45,9 +45,11 @@ export function FailureForm({
   const links = g.edges.filter(
     (e) => e.source === node.id || e.target === node.id,
   );
-  const [kind, choose] = useState<Kind>(
-    edge && links.length ? "partition" : "crash",
-  );
+  const selectedLink = links.some((l) => l.source + ":" + l.target === edge)
+    ? edge
+    : "";
+  const [linkId, setLinkId] = useState(selectedLink);
+  const [kind, choose] = useState<Kind>(selectedLink ? "partition" : "crash");
   const [automatic, toggle] = useState(false);
   const name = (id: string) => g.nodes.find((n) => n.id === id)?.name;
   return (
@@ -93,7 +95,10 @@ export function FailureForm({
         <select
           aria-label="Failure type"
           value={kind}
-          onChange={(e) => choose(e.target.value as Kind)}
+          onChange={(e) => {
+            setLinkId("");
+            choose(e.target.value as Kind);
+          }}
         >
           {(Object.keys(labels) as Kind[])
             .filter((k) => supported(node.type, k))
@@ -170,7 +175,15 @@ export function FailureForm({
           <>
             <label>
               Connection
-              <select name="link" defaultValue={edge || undefined}>
+              <select
+                name="link"
+                required
+                value={linkId}
+                onChange={(e) => setLinkId(e.target.value)}
+              >
+                <option value="" disabled>
+                  Choose a connection
+                </option>
                 {links.map((e) => (
                   <option
                     key={e.source + ":" + e.target}
@@ -208,7 +221,7 @@ export function FailureForm({
       )}
       <button
         className="primary wide"
-        disabled={kind === "partition" && !links.length}
+        disabled={kind === "partition" && !linkId}
       >
         <Zap />
         Inject failure

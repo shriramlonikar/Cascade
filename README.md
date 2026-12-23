@@ -67,7 +67,7 @@ Select **Order Service** to see all six options. The inspector filters choices b
 | Service crash | The selected service fails immediately. |
 | High latency | The service degrades. A response at or above its deadline fails when the deadline expires, rounded up to a whole second. |
 | Request timeout | The service degrades while waiting and fails after the chosen delay. |
-| Network partition | Click a link to isolate it. Its consumer fails on a required link or degrades on an optional one. |
+| Network partition | Click a link to preselect it, or choose a connection explicitly in the inspector. Its consumer fails on a required link or degrades on an optional one. |
 | CPU overload | The service degrades. At 95% peak load or higher, it fails after three seconds. |
 | Rate limiting | Partial rejection degrades the service. Rejecting all requests causes failure. |
 
@@ -88,7 +88,7 @@ flowchart LR
 | Layer | Responsibilities |
 | --- | --- |
 | [Client](client/) | React 19, React Flow, Tailwind CSS 4 and Vite 6 power editing, discovery, playback and visualization. |
-| [Shared contracts](shared/) | TypeScript and Zod define graph structure and failure settings. |
+| [Shared contracts](shared/) | TypeScript and Zod define graph structure and failure settings. The API and replay validator share the same simulation engine. |
 | [Server](server/) | Express 5 on Node.js validates requests, computes timelines and ranks crash scenarios. |
 | [Persistence](server/models.ts) | Mongoose 8 stores designs and incident snapshots in MongoDB. |
 | [Tests](docs/ENGINEERING.md#verification) | Vitest exercises discovery, the engine, models and HTTP endpoints. Playwright Core drives Chrome against the running application. |
@@ -110,12 +110,13 @@ I used the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?
 | --- | --- | --- |
 | 1. Architecture review | Flagged persistence coupling and inconsistent event ordering. | Reversed the edges of a diamond graph and tested failed database writes. Simultaneous signals now resolve consistently, and an unsaved run can still play. |
 | 2. Project discovery | Proposed grouping source files by package and distinguishing declarations from imports. | Tested two Express apps with separate dependencies. The importer now preserves both services and ignores declaration-only integrations. |
-| 3. Simulation and replay review | Flagged invalid historical events and stale partition selection. | Reproduced both cases in Chrome. Documented the exact triggers and workarounds below. Both remain open at the reviewed revision. |
+| 3. Simulation and replay review | Flagged invalid historical events and stale partition selection. | Reproduced and fixed both cases. Chrome now verifies that a malformed record is skipped and service navigation clears the selected link. |
 
 ## Known limitations
 
 - This is a single-user localhost app without authentication. Keep it bound to loopback. Use a separate database for testing.
 - A run models one injected fault and one second per dependency hop. The thresholds are assumptions. The inspector shows current impact, while stored totals count services affected at any point.
 - Static discovery can miss dynamic imports, custom wrappers and shared databases. Graphs are limited to 50 services and 200 connections. See [discovery limits](docs/ENGINEERING.md#discovery).
-- **Partition selection.** Navigating through **Used by** after choosing an edge can select a different link. Click the intended edge again and verify both endpoints before injection.
-- **Historical replay.** A malformed older record referencing a missing node can inflate the affected count. If the graph and count disagree, rerun the scenario from a verified design. [Reproduction details](docs/CODE0_USAGE.md#3-simulation-and-replay-review).
+- History checks saved incidents against the current simulation rules before replay. It skips incompatible records and shows a warning without changing MongoDB. Older records have no engine version, so a future rule change may require a migration.
+
+[See the Code0 replay and partition regression checks](docs/CODE0_USAGE.md#3-simulation-and-replay-review).

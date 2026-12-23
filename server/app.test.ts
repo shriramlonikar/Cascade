@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import { app } from "./app";
 import { Design, Incident } from "./models";
 import { demo } from "../client/discovery";
-import { simulate } from "./engine";
+import { simulate } from "../shared/engine";
 const snapshot = { graph: demo, ...simulate(demo, "db") };
 afterEach(() => {
   vi.restoreAllMocks();

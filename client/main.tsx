@@ -28,18 +28,20 @@ import {
 import { demo, discover } from "./discovery";
 import { graph, type Graph } from "../shared/graph";
 import "./style.css";
-type Run = { fault?: Fault; graph: Graph; events: Event[]; created: string };
+import { readLibrary, type LibraryItem } from "../shared/replay";
 type Risk = { name: string; failed: number; affected: number; id: string };
 function App() {
   const [g, set] = useState(demo),
-    [selected, select] = useState("db");
+    [selected, setSelected] = useState("db");
   const playback = usePlayback();
   const { states, active, start, restore } = playback;
   const [mode, show] = useState(""),
     [message, tell] = useState(""),
     [edge, pick] = useState(""),
+    [edgeClick, bump] = useState(0),
     [current, record] = useState<Fault>(),
-    [saved, list] = useState<Run[]>([]),
+    [saved, list] = useState<LibraryItem[]>([]),
+    [invalid, skip] = useState(0),
     [risk, rank] = useState<Risk[]>([]);
   const [evidence, info] = useState(new Map<string, string>()),
     [review, confirm] = useState(false),
@@ -55,6 +57,10 @@ function App() {
   const name = (id: string) => g.nodes.find((n) => n.id === id)?.name;
   const incoming = g.edges.filter((e) => e.target === node.id);
   const outgoing = g.edges.filter((e) => e.source === node.id);
+  function select(id: string) {
+    setSelected(id);
+    pick("");
+  }
   function load(
     data: Graph,
     history: Event[] = [],
@@ -64,7 +70,6 @@ function App() {
     set(next);
     select(history[0]?.id ?? next.nodes[0].id);
     start(history);
-    pick("");
     record(undefined);
     show("");
     info(found);
@@ -73,8 +78,10 @@ function App() {
   }
   function edit(next: Graph) {
     const result = graph.safeParse(next);
-    if (result.success) set(result.data);
-    else
+    if (result.success) {
+      pick("");
+      set(result.data);
+    } else
       tell(
         "Invalid change. Check for duplicate or missing services, self-links and size limits.",
       );
@@ -110,9 +117,11 @@ function App() {
       }
     });
   }
-  function library(tab: string) {
+  function library(tab: "history" | "designs") {
     task(async () => {
-      list(await api(tab));
+      const { items, skipped } = readLibrary(tab, await api(tab));
+      list(items);
+      skip(skipped);
       show(tab);
     });
   }
@@ -232,12 +241,10 @@ function App() {
             g={g}
             set={set}
             edit={edit}
-            select={(id) => {
-              select(id);
-              pick("");
-            }}
+            select={select}
             partition={(source, target) => {
-              select(source);
+              bump((n) => n + 1);
+              setSelected(source);
               pick(source + ":" + target);
             }}
             node={node}
@@ -401,7 +408,7 @@ function App() {
               </>
             ) : (
               <FailureForm
-                key={node.id + edge + JSON.stringify(g.edges)}
+                key={JSON.stringify([node.id, edge, edgeClick, g.edges])}
                 node={node}
                 edge={edge}
                 g={g}
@@ -575,7 +582,14 @@ function App() {
               </>
             ) : (
               <>
-                {!saved.length && <p>No entries yet.</p>}
+                {invalid > 0 && (
+                  <p role="alert" className="text-amber-800">
+                    Skipped {invalid} invalid{" "}
+                    {invalid === 1 ? "record" : "records"}. Check the saved data
+                    or create a new snapshot.
+                  </p>
+                )}
+                {!saved.length && !invalid && <p>No entries yet.</p>}
                 {saved.map((r, i) => (
                   <button
                     key={i}

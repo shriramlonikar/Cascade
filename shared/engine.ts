@@ -1,4 +1,4 @@
-import type { Graph } from "../shared/graph";
+import type { Graph } from "./graph";
 type Signal = { id: string; level: number; time: number; cause: string };
 
 export function simulate(g: Graph, root: string, level = 2) {
@@ -44,7 +44,7 @@ export function simulate(g: Graph, root: string, level = 2) {
   };
 }
 
-import { describe, valid, type Fault } from "../shared/fault";
+import { describe, valid, type Fault } from "./fault";
 export function scenario(g: Graph, root: string, f: Fault) {
   if (!valid(g, root, f)) throw Error("Invalid failure target");
   const edge =

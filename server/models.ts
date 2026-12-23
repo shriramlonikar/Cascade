@@ -1,7 +1,7 @@
 import mongoose, { Schema } from "mongoose";
 import { graph } from "../shared/graph";
 import { fault, valid } from "../shared/fault";
-import { scenario, simulate } from "./engine";
+import { scenario, simulate } from "../shared/engine";
 import { isDeepStrictEqual } from "node:util";
 
 const snapshot = {
