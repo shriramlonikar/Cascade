@@ -272,8 +272,9 @@ function App() {
             <>
               <label>Review inferred architecture</label>
               <p>
-                One node per technology. All links are guesses. Check and edit
-                before sending the graph to the local API.
+                Services are grouped by package. Check inferred links and add
+                missing connections across packages before sending the graph to
+                the local API.
               </p>
               {[...evidence].map(([k, v]) => (
                 <p key={k}>

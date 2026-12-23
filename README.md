@@ -26,11 +26,13 @@ Select MongoDB in Commerce platform, then Inject failure. Five of eight nodes ar
 Use Import for the template, [example JSON](docs/example.json) or a local JS/TS folder. Inspect inferred services and adjust links before confirming. Drag from the bottom of a consumer to the top of its dependency. Click a dependency's Required/Optional button to toggle it. Export with the download icon.
 
 ## Limits
-Browser scanner uses package dependencies and simple import patterns. It merges services using the same technology and guesses links around a single Express backend. Unused packages and comments can produce false positives. It skips files over 300 KB, limits scanned content to 12 MB and ignores hidden paths, vendor and common build directories. No source upload. Graph names and topology are stored locally when saved or simulated. Remove sensitive labels. Graphs support 50 nodes and 200 links. Results model the reviewed graph, with no live fault injection.
+The folder scanner loads the TypeScript parser on demand (about 1 MB compressed) to inspect JS/TS imports and literal require calls. It groups files by their nearest package.json. A dependency declaration alone does not create a node. Review inferred links within each package, connect separate packages manually and check for shared databases. Multiple processes in one package can be merged, and import references do not prove runtime use. It skips files over 300 KB, limits scanned content to 12 MB and ignores hidden paths, vendor and common build directories. No source upload. Graph names and topology are stored locally when saved or simulated. Remove sensitive labels. Graphs support 50 nodes and 200 links. Results model the reviewed graph, with no live fault injection.
 
 ## Verification
-Run npm test for unit tests. With Chrome installed and Cascade running, node smoke.mjs exercises simulation and history and creates one demo incident. See [Code0 review log](docs/CODE0_USAGE.md).
+Run npm test for unit tests. With Chrome installed and Cascade running, node smoke.mjs exercises simulation and history and creates one demo incident. Run node smoke-import.mjs to test folder import and inspect the graph request with temporary sample services. See [Code0 review log](docs/CODE0_USAGE.md).
 
 ## Code0 development experience
 
 [Activity 1 — architecture review](docs/CODE0_USAGE.md) covers how Code0 helped identify four issues and how they were independently verified. Simulations can run while MongoDB is offline. Unsaved timelines are temporary and will not be added to history automatically.
+
+[Activity 2 — architecture discovery](docs/CODE0_USAGE.md#2-package-aware-architecture-discovery) describes Code0’s design guidance for separating services and filtering false positives, followed by independent implementation and browser verification.
