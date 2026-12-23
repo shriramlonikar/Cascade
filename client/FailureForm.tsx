@@ -35,11 +35,13 @@ export function FailureForm({
   g,
   node,
   edge,
-  inject,
+  inject: immediate,
+  queue,
 }: {
   g: Graph;
   node: Graph["nodes"][number];
   edge: string;
+  queue: (root: string, fault: Fault, start: number) => void;
   inject: (root: string, fault: Fault) => void;
 }) {
   const links = g.edges.filter(
@@ -57,6 +59,11 @@ export function FailureForm({
       onSubmit={(e) => {
         e.preventDefault();
         const form = new FormData(e.currentTarget);
+        const inject = (root: string, f: Fault) =>
+          (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
+          "queue"
+            ? queue(root, f, Number(form.get("start")))
+            : immediate(root, f);
         const duration = Number(form.get("duration"));
         const num = (field: string) => Number(form.get(field));
         switch (kind) {
@@ -214,7 +221,7 @@ export function FailureForm({
       {automatic && (
         <NumberField
           field="duration"
-          label="Restore at (s)"
+          label="Duration (s)"
           value={10}
           max={120}
         />
@@ -226,6 +233,22 @@ export function FailureForm({
         <Zap />
         Inject failure
       </button>
+      <div className="mt-3 border-t border-line pt-3">
+        <NumberField
+          field="start"
+          label="Scenario start (s)"
+          min={0}
+          max={120}
+          value={0}
+        />
+        <button
+          value="queue"
+          className="wide"
+          disabled={kind === "partition" && !linkId}
+        >
+          Add to scenario
+        </button>
+      </div>
     </form>
   );
 }

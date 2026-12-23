@@ -1,3 +1,9 @@
+import { PlanPanel, MultiAdvice } from "./Scenario";
+import { type Plan } from "../shared/multi";
+import { valid } from "../shared/fault";
+import { Advisor, Investigation } from "./Investigation";
+import type { CaseView } from "../shared/advisor";
+import { Compass, ScanSearch } from "lucide-react";
 import { FailureForm } from "./FailureForm";
 import { type Fault, labels, describe } from "../shared/fault";
 import { api } from "./api";
@@ -33,6 +39,9 @@ type Risk = { name: string; failed: number; affected: number; id: string };
 function App() {
   const [g, set] = useState(demo),
     [selected, setSelected] = useState("db");
+  const [queue, setQueue] = useState<Plan>([]),
+    [plan, setPlan] = useState<Plan>([]);
+  const [investigation, investigate] = useState<CaseView>();
   const playback = usePlayback();
   const { states, active, start, restore } = playback;
   const [mode, show] = useState(""),
@@ -70,6 +79,8 @@ function App() {
     set(next);
     select(history[0]?.id ?? next.nodes[0].id);
     start(history);
+    setPlan([]);
+    setQueue([]);
     record(undefined);
     show("");
     info(found);
@@ -81,6 +92,7 @@ function App() {
     if (result.success) {
       pick("");
       set(result.data);
+      setQueue((q) => q.filter((p) => valid(result.data, p.root, p.fault)));
     } else
       tell(
         "Invalid change. Check for duplicate or missing services, self-links and size limits.",
@@ -131,6 +143,35 @@ function App() {
     const value = prompt("Architecture name", g.name);
     if (value) edit({ ...g, name: value });
   }
+  function launch(advanced = false) {
+    task(async () => {
+      const view = await api(advanced ? "cases?mode=advanced" : "cases", g);
+      show("");
+      investigate(view);
+    });
+  }
+  function openAdvisor() {
+    playback.play(false);
+    show("Cascade Advisor");
+  }
+  if (investigation)
+    return (
+      <>
+        <Investigation
+          key={investigation.id}
+          view={investigation}
+          g={g}
+          exit={() => investigate(undefined)}
+          retry={() => launch(investigation.advanced)}
+        />
+        {busy && <div className="overlay">Working…</div>}
+        {message && (
+          <div role="alert" className="fixed bottom-4 left-4 bg-white p-4">
+            {message}
+          </div>
+        )}
+      </>
+    );
   return (
     <main>
       <header>
@@ -185,11 +226,30 @@ function App() {
           Save
         </button>
       </header>
-      <section>
+      <section className="workspace-layout">
         <nav>
           <button aria-current="page" onClick={() => flow.fitView(fit)}>
             <Workflow />
             Canvas
+          </button>
+          <button
+            disabled={review}
+            title={
+              review
+                ? "Confirm imported architecture first"
+                : "Investigate this graph"
+            }
+            onClick={() => {
+              playback.play(false);
+              show("Detective Mode");
+            }}
+          >
+            <ScanSearch />
+            Investigate
+          </button>
+          <button disabled={review} onClick={openAdvisor}>
+            <Compass />
+            Advisor
           </button>
           <button onClick={() => library("designs")}>
             <FolderOpen />
@@ -213,6 +273,9 @@ function App() {
               <b>Architecture</b>
               <small>
                 {g.nodes.length} services · {g.edges.length} connections
+                {!active &&
+                  queue.length > 0 &&
+                  " · " + queue.length + " queued"}
               </small>
             </div>
             <span className="flex-1" />
@@ -376,7 +439,13 @@ function App() {
               </>
             ) : active ? (
               <>
-                <h3>{current ? labels[current.kind] : "Incident replay"}</h3>
+                <h3>
+                  {plan.length
+                    ? "Scenario replay"
+                    : current
+                      ? labels[current.kind]
+                      : "Incident replay"}
+                </h3>
                 {current && (
                   <p>
                     {current.kind === "partition"
@@ -390,9 +459,20 @@ function App() {
                       : "Manual recovery"}
                   </p>
                 )}
-                {states.size === 0 && (
-                  <p role="status">All services recovered.</p>
+                {plan.length > 0 && (
+                  <PlanPanel g={g} plan={plan} time={playback.time} />
                 )}
+                {states.size === 0 && (
+                  <p role="status">
+                    {plan.some((p) => p.start > playback.time)
+                      ? "Waiting for scheduled failure…"
+                      : "All services recovered."}
+                  </p>
+                )}
+                <button className="wide mt-3" onClick={openAdvisor}>
+                  <Compass />
+                  View advice
+                </button>
                 <div className="mt-3">
                   <button
                     className="wide"
@@ -407,19 +487,59 @@ function App() {
                 </div>
               </>
             ) : (
-              <FailureForm
-                key={JSON.stringify([node.id, edge, edgeClick, g.edges])}
-                node={node}
-                edge={edge}
-                g={g}
-                inject={(root, fault) =>
-                  task(async () => {
-                    const run = await api("run", { graph: g, root, fault });
-                    record(fault);
-                    start(run.events, run.persisted);
-                  })
-                }
-              />
+              <>
+                <FailureForm
+                  queue={(root, fault, start) => {
+                    const next = queue.filter((p) => p.root !== root);
+                    if (next.length >= 8)
+                      return tell("Up to eight services per scenario.");
+                    setQueue(
+                      [...next, { root, fault, start }].sort(
+                        (a, b) => a.start - b.start,
+                      ),
+                    );
+                    requestAnimationFrame(() =>
+                      document
+                        .getElementById("scenario-panel")
+                        ?.scrollIntoView({ block: "nearest" }),
+                    );
+                    tell(
+                      queue.length && next.length < queue.length
+                        ? "Updated queued failure"
+                        : "Added to scenario. Select another service or run below.",
+                    );
+                  }}
+                  key={JSON.stringify([node.id, edge, edgeClick, g.edges])}
+                  node={node}
+                  edge={edge}
+                  g={g}
+                  inject={(root, fault) =>
+                    task(async () => {
+                      const run = await api("run", { graph: g, root, fault });
+                      setPlan([]);
+                      record(fault);
+                      start(run.events, run.persisted);
+                    })
+                  }
+                />
+                {queue.length > 0 && (
+                  <PlanPanel
+                    g={g}
+                    plan={queue}
+                    remove={(id) =>
+                      setQueue(queue.filter((p) => p.root !== id))
+                    }
+                    run={() =>
+                      task(async () => {
+                        const run = await api("run", { graph: g, plan: queue });
+                        record(undefined);
+                        setPlan(queue);
+                        start(run.events, run.persisted);
+                      })
+                    }
+                  />
+                )}
+              </>
             )}
           </div>
           <div className="block-panel">
@@ -469,7 +589,51 @@ function App() {
                 <X />
               </button>
             </div>
-            {mode === "Canvas guide" ? (
+            {mode === "Detective Mode" ? (
+              <>
+                <p>
+                  Investigate a simulated outage on <b>{g.name}</b>. Explore
+                  service logs and dependencies to identify the initiating
+                  service and fault.
+                </p>
+                <p>15 minutes · One diagnosis · Three optional hints</p>
+                <p>
+                  Leaving the investigation ends your session. Your canvas stays
+                  unchanged.
+                </p>
+                <button className="primary wide" onClick={() => launch()}>
+                  Start investigation
+                </button>
+                <button
+                  disabled={g.nodes.length < 2}
+                  className="wide mt-3"
+                  onClick={() => launch(true)}
+                >
+                  Advanced · Two failures
+                </button>
+              </>
+            ) : mode === "Cascade Advisor" && active && plan.length ? (
+              <MultiAdvice g={g} plan={plan} />
+            ) : mode === "Cascade Advisor" ? (
+              <Advisor
+                g={g}
+                preview={!active}
+                legacy={active && !current}
+                root={active ? playback.seen[0].id : node.id}
+                fault={
+                  current && active
+                    ? current
+                    : active && playback.seen[0].level === 1
+                      ? {
+                          kind: "latency",
+                          duration: 0,
+                          delay: 1500,
+                          deadline: 2000,
+                        }
+                      : { kind: "crash", duration: 0 }
+                }
+              />
+            ) : mode === "Canvas guide" ? (
               <>
                 <p>
                   Drag services to arrange the canvas. Connect an output port to
@@ -597,8 +761,10 @@ function App() {
                     onClick={() => {
                       load(r.graph, r.events);
                       record(r.fault);
+                      setPlan(r.plan ?? []);
                     }}
                   >
+                    {r.plan && r.plan.length + " scheduled · "}
                     {r.fault && labels[r.fault.kind] + " · "}
                     {r.graph.name} · {new Date(r.created).toLocaleString()}
                     <ChevronRight />

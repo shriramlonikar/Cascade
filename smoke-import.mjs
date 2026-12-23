@@ -40,12 +40,25 @@ try {
     });
   assert.equal(posts.length, 0);
   assert.equal(await page.locator(".react-flow__node").count(), 4);
+  for (const name of ["Advisor", "Investigate"])
+    assert.ok(
+      await page.getByRole("button", { name, exact: true }).isDisabled(),
+    );
   await click("Confirm architecture");
   await click("Analyze all");
   await page.getByText("Failure analysis", { exact: true }).waitFor();
   assert.equal(posts.length, 1);
   assert.doesNotMatch(posts[0], /secret-marker|stripe|app\.ts/);
   assert.equal(JSON.parse(posts[0]).edges.length, 2);
+  await page.locator(".modal button").first().click();
+  await click("Advisor");
+  await page.getByText(/of 4 affected/).waitFor();
+  await page.locator(".modal button").first().click();
+  await click("Investigate");
+  await click("Start investigation");
+  await page.getByText("Submit diagnosis").waitFor();
+  assert.equal(await page.locator("select[name=service] option").count(), 5);
+  assert.deepEqual(JSON.parse(posts[1]), JSON.parse(posts[0]));
   console.log(
     "PASS: two services, four nodes, two edges, zero upload before review, graph-only analysis",
   );

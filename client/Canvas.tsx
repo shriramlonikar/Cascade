@@ -119,9 +119,17 @@ export function Canvas({
   const edges = useMemo(
     () =>
       g.edges.map((e) => {
-        const hit = [...seen]
-          .reverse()
-          .find((a) => a.id === e.source && a.cause === e.target);
+        const latest = [...seen].reverse().find((a) => a.id === e.source);
+        const source =
+          latest?.sources?.find((s) => s.cut && s.cause === e.target) ??
+          latest?.sources?.find((s) => s.cause === e.target);
+        const hit = latest?.sources
+          ? source
+            ? { level: source.level, message: source.cut }
+            : undefined
+          : [...seen]
+              .reverse()
+              .find((a) => a.id === e.source && a.cause === e.target);
         const stroke = hit
           ? hit.level === 2
             ? "#d9493f"

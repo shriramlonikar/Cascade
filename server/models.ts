@@ -1,3 +1,4 @@
+import { replay } from "../shared/replay";
 import mongoose, { Schema } from "mongoose";
 import { graph } from "../shared/graph";
 import { fault, valid } from "../shared/fault";
@@ -22,6 +23,7 @@ const eventSchema = new Schema(
     cause: { type: String, default: "" },
     level: { type: Number, required: true, enum: [0, 1, 2] },
     message: String,
+    sources: Schema.Types.Mixed,
   },
   { _id: false, strict: "throw" },
 );
@@ -30,6 +32,7 @@ const incidentSchema = new Schema(
     graph: snapshot,
     created,
     fault: Schema.Types.Mixed,
+    plan: Schema.Types.Mixed,
     events: { type: [eventSchema], required: true },
     affected: { type: Number, required: true, min: 1, max: 50 },
     failed: { type: Number, required: true, min: 0, max: 50 },
@@ -39,6 +42,16 @@ const incidentSchema = new Schema(
 
 // Validate snapshots at creation, without rewriting older timelines on read.
 incidentSchema.pre("validate", function () {
+  if (this.plan !== undefined) {
+    if (
+      !replay.safeParse({
+        ...this.toObject(),
+        created: this.created?.toISOString(),
+      }).success
+    )
+      this.invalidate("plan", "Invalid scheduled incident");
+    return;
+  }
   const g = graph.safeParse(this.graph);
   const first = this.events?.[0];
   if (!g.success || !first || !g.data.nodes.some((n) => n.id === first.id)) {

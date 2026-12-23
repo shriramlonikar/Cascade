@@ -1,3 +1,5 @@
+import { allowed, combine, schedule } from "../shared/multi";
+import { detective } from "./detective";
 import express from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
@@ -7,6 +9,7 @@ import { scenario, simulate } from "../shared/engine";
 import { Incident, Design } from "./models";
 export const app = express();
 app.use(express.json({ limit: "128kb" }));
+app.use("/api/cases", detective);
 app.get("/api/health", (_, res) =>
   res.json({ connected: mongoose.connection.readyState === 1 }),
 );
@@ -45,12 +48,9 @@ app.post("/api/risk", (req, res) => {
   );
 });
 app.post("/api/run", async (req, res) => {
-  const {
-    graph: g,
-    root,
-    ...input
-  } = z
+  const input = z
     .union([
+      z.strictObject({ graph, plan: schedule }),
       z.strictObject({ graph, root: z.string(), fault }),
       z.strictObject({
         graph,
@@ -59,9 +59,12 @@ app.post("/api/run", async (req, res) => {
       }),
     ])
     .parse(req.body);
+  const g = input.graph;
   if (
-    !g.nodes.some((n) => n.id === root) ||
-    ("fault" in input && !valid(g, root, input.fault))
+    "plan" in input
+      ? !allowed(g, input.plan)
+      : !g.nodes.some((n) => n.id === input.root) ||
+        ("fault" in input && !valid(g, input.root, input.fault))
   )
     return res
       .status(400)
@@ -69,9 +72,11 @@ app.post("/api/run", async (req, res) => {
   const result = {
     graph: g,
     created: new Date(),
-    ...("fault" in input
-      ? { fault: input.fault, ...scenario(g, root, input.fault) }
-      : simulate(g, root, input.level)),
+    ...("plan" in input
+      ? { plan: input.plan, ...combine(g, input.plan) }
+      : "fault" in input
+        ? { fault: input.fault, ...scenario(g, input.root, input.fault) }
+        : simulate(g, input.root, input.level)),
   };
   try {
     if (mongoose.connection.readyState === 1) {

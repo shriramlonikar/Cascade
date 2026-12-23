@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Pause, Play } from "lucide-react";
 export type Event = {
   message?: string;
+  sources?: { root: string; cause: string; level: number; cut: boolean }[];
   id: string;
   time: number;
   level: number;
@@ -105,6 +106,8 @@ export function Timeline({
             <span>Ready</span>Select a service and inject a failure to start the
             simulation.
           </div>
+        ) : !seen.length ? (
+          <div className="empty">Waiting for the first scheduled failure.</div>
         ) : (
           [...seen].reverse().map((e) => (
             <div
@@ -114,11 +117,15 @@ export function Timeline({
               <code>T+{e.time}s</code>
               <i />
               <b>{name(e.id)}</b> {status[e.level]}{" "}
-              {e.message
-                ? "· " + e.message + (e.cause ? " to " + name(e.cause) : "")
-                : e.cause
-                  ? "via " + name(e.cause)
-                  : "· injected"}
+              {e.sources
+                ? e.sources.length
+                  ? "· " + e.sources.map((s) => name(s.root)).join(" + ")
+                  : "· recovered"
+                : e.message
+                  ? "· " + e.message + (e.cause ? " to " + name(e.cause) : "")
+                  : e.cause
+                    ? "via " + name(e.cause)
+                    : "· injected"}
             </div>
           ))
         )}
