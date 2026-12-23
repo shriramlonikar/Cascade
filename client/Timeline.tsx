@@ -49,16 +49,11 @@ export function Timeline({
 }) {
   const { time, seek, playing, play, end, active, seen, unsaved } = playback;
   return (
-    <footer className="overflow-auto bg-panel border-t border-divider px-5 py-3 [&>div:first-child]:sticky [&>div:first-child]:-top-3 [&>div:first-child]:bg-panel [&>div:first-child]:pb-2">
-      <div className="flex items-center gap-2.5">
+    <footer>
+      <div className="transport">
         <b>Event timeline</b>
-        {unsaved && (
-          <span role="status" className="text-amber-300">
-            Unsaved · history unavailable
-          </span>
-        )}
-        <span className="flex-1" />
         <button
+          title={playing ? "Pause" : "Play"}
           disabled={!active}
           onClick={() => {
             if (time === end) seek(0);
@@ -67,11 +62,12 @@ export function Timeline({
         >
           {playing ? <Pause /> : <Play />}
         </button>
+        <code>00:{String(time).padStart(2, "0")}</code>
         <input
           aria-label="Replay time"
           type="range"
           min="0"
-          max={end}
+          max={end || 1}
           value={time}
           disabled={!end}
           onChange={(e) => {
@@ -79,23 +75,31 @@ export function Timeline({
             seek(+e.target.value);
           }}
         />
-        T+{time}s
+        <code>00:{String(end).padStart(2, "0")}</code>
       </div>
-      {!active && (
-        <p>Ready to simulate. Select a service and inject a failure.</p>
-      )}
-      {[...seen].reverse().map((e, i) => (
-        <div
-          className={
-            "font-mono text-[13px] leading-loose text-[color:var(--tone)] s" +
-            e.level
-          }
-          key={i}
-        >
-          T+{e.time}s　 <b>{name(e.id)}</b> · {status[e.level]}{" "}
-          {e.cause ? "via " + name(e.cause) : "· injected"}
+      {unsaved && (
+        <div role="status" className="text-amber-700">
+          Unsaved · history unavailable
         </div>
-      ))}
+      )}
+      {!active ? (
+        <div className="empty">
+          <span>Ready</span>Select a service and inject a failure to start the
+          simulation.
+        </div>
+      ) : (
+        [...seen].reverse().map((e) => (
+          <div
+            className={"event s" + e.level}
+            key={e.id + ":" + e.time + ":" + e.level}
+          >
+            <code>T+{e.time}s</code>
+            <i />
+            <b>{name(e.id)}</b> {status[e.level]}{" "}
+            {e.cause ? "via " + name(e.cause) : "· injected"}
+          </div>
+        ))
+      )}
     </footer>
   );
 }

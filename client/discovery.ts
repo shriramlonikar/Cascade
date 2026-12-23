@@ -2,14 +2,14 @@ import { graph, type Graph } from "../shared/graph";
 export const demo = graph.parse({
   name: "Commerce platform",
   nodes: [
-    ["web", "Storefront", "Frontend", 220, 0],
-    ["api", "API Gateway", "Gateway", 220, 114],
-    ["auth", "Auth Service", "Service", 0, 232],
-    ["orders", "Order Service", "Service", 440, 232],
-    ["redis", "Redis", "Cache", 0, 356],
-    ["pay", "Payments", "External", 220, 356],
-    ["stock", "Inventory", "Service", 440, 356],
-    ["db", "MongoDB", "Database", 440, 476],
+    ["web", "Storefront", "Frontend", 0, 150],
+    ["api", "API Gateway", "Gateway", 244, 150],
+    ["auth", "Auth Service", "Service", 488, 0],
+    ["orders", "Order Service", "Service", 488, 242],
+    ["redis", "Redis", "Cache", 732, 0],
+    ["pay", "Payments", "External", 732, 165],
+    ["stock", "Inventory", "Service", 732, 330],
+    ["db", "MongoDB", "Database", 976, 330],
   ].map(([id, name, type, x, y]) => ({ id, name, type, x, y })),
   edges: [
     ["web", "api"],

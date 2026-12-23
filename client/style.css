@@ -1,119 +1,614 @@
 @import "tailwindcss" source(".");
 @theme {
-  --color-panel: #101724;
-  --color-divider: #283248;
-  --breakpoint-desktop: 56.25rem;
+  --color-line: #dfe5e8;
+  --color-ink: #18262e;
+  --color-muted: #64747f;
+  --color-sea: #007766;
 }
 @layer base {
   body {
-    @apply bg-[#0b101a] text-sm text-slate-100;
-    font-family: "Segoe UI", sans-serif;
+    @apply bg-white text-ink text-sm;
+    font-family: Inter, "Segoe UI", sans-serif;
   }
-  h1 {
-    @apply my-2 text-3xl font-bold;
+  button,
+  .pick {
+    @apply inline-flex items-center justify-center gap-2 font-medium cursor-pointer rounded-lg px-3 py-2 text-[13px] text-[#364753] transition-colors hover:bg-slate-100 disabled:opacity-45 disabled:cursor-default;
   }
-  h2 {
-    @apply mt-3 mb-1.5 text-xl font-bold;
+  button svg {
+    @apply size-4 shrink-0;
+  }
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid #00a78b;
+    outline-offset: 2px;
+  }
+  small,
+  p {
+    @apply text-muted text-[13px] leading-relaxed;
   }
   p {
-    @apply my-3.5;
+    margin-top: 10px;
   }
-  p,
-  small {
-    @apply text-[#9baac5] leading-relaxed;
+  h2 {
+    @apply text-[18px] font-semibold leading-tight tracking-tight;
   }
+  h3,
   label {
-    @apply text-[11px] font-bold uppercase tracking-widest text-slate-400;
+    @apply text-sm font-semibold;
   }
-  hr {
-    @apply my-5 border-divider;
+  header,
+  nav,
+  .toolbar,
+  .tools,
+  .transport,
+  .stat,
+  .inspector-title,
+  .empty,
+  .event,
+  .impact {
+    @apply flex items-center;
   }
-  progress {
-    @apply w-full h-2 accent-orange-400;
+  header {
+    @apply gap-2 px-5 h-16 border-b border-line;
   }
-  input[type="range"] {
-    @apply w-[32%] accent-blue-500;
+  strong {
+    @apply flex items-center gap-2 text-[22px] font-bold tracking-[-.9px];
+  }
+  section {
+    display: grid;
+    grid-template-columns: 78px minmax(0, 1fr) clamp(305px, 24vw, 365px);
+    height: calc(100dvh - 64px);
+  }
+  nav {
+    @apply flex-col border-r border-line py-5 gap-2;
+  }
+  nav button {
+    @apply flex-col gap-1.5 text-[11px] p-2 w-16 text-muted;
+  }
+  nav svg {
+    width: 20px;
+    height: 20px;
+  }
+  nav button:last-child {
+    margin-top: auto;
+  }
+  article {
+    display: grid;
+    grid-template-rows: 70px minmax(0, 1fr) 148px;
+    min-height: 0;
+    min-width: 0;
+  }
+  aside {
+    @apply border-l border-line overflow-auto wrap-anywhere;
+  }
+  footer {
+    @apply overflow-auto border-t border-line px-6 pb-4;
+  }
+  b {
+    font-weight: 600;
   }
 }
 @layer components {
-  button,
-  select,
+  .crumb {
+    @apply mx-2 ml-4 text-2xl font-light text-slate-300;
+  }
+  .project {
+    @apply text-sm font-semibold max-w-[40vw] truncate;
+  }
+  .project svg {
+    width: 13px;
+    color: #87959c;
+  }
+  .save,
+  .primary {
+    @apply bg-sea text-white hover:bg-[#055d52] px-4 shadow-sm;
+  }
+  .outline-btn,
+  .wide:not(.primary),
+  .pick,
   form input,
-  .pick {
-    @apply rounded-lg border border-[#303d54] bg-[#192335] text-slate-200 cursor-pointer p-2 desktop:px-3 motion-safe:transition-colors;
+  select {
+    @apply border border-[#d4dbdf] shadow-xs;
   }
-  button {
-    @apply flex items-center justify-center gap-2.5 text-[13px] enabled:hover:bg-[#273854] disabled:cursor-default disabled:opacity-50 motion-safe:active:scale-[.98];
+  nav button[aria-current],
+  .tools [aria-pressed="true"] {
+    background: #e1f5ee;
+    color: #007766;
   }
-  button svg {
-    @apply size-4;
+  .toolbar {
+    @apply px-6 gap-2 border-b border-line;
   }
-  button.primary {
-    @apply bg-blue-600 border-blue-500 text-white font-semibold enabled:hover:bg-blue-700;
+  .toolbar b {
+    font-size: 16px;
+    letter-spacing: -0.3px;
+    display: block;
   }
-  select,
+  .toolbar small {
+    font-size: 12px;
+  }
+  .board {
+    position: relative;
+    min-height: 0;
+    background: #f6f8fa;
+  }
+  .board:after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    box-shadow: inset 0 2px 8px #21394b05;
+  }
+  .tools {
+    @apply absolute bottom-5 left-5 gap-1 rounded-xl p-1.5 border border-line bg-white shadow-sm;
+  }
+  .tools button {
+    @apply px-2.5 py-2 text-xs tabular-nums;
+  }
+  .tools em {
+    @apply w-px h-5 bg-line;
+  }
+  .inspector-title {
+    @apply h-[70px] px-6 gap-2 font-semibold text-[15px] border-b border-line;
+  }
+  .inspector-title svg {
+    width: 17px;
+    color: #63757c;
+  }
+  .details,
+  .block-panel {
+    @apply px-6 py-5 border-b border-line;
+  }
+  .details > .flex:first-child {
+    margin-bottom: 16px;
+  }
+  .details > .flex:first-child button {
+    padding: 4px;
+    color: #73828a;
+  }
+  .details > .flex:first-child button:last-child:hover {
+    color: #b62424;
+  }
+  .stat {
+    @apply gap-2 text-[13px] text-muted min-h-8;
+  }
+  .stat span,
+  .stat b {
+    @apply ml-auto font-medium text-ink;
+  }
+  .stat button {
+    padding: 2px;
+    gap: 4px;
+  }
+  .stat svg {
+    width: 13px;
+    color: #008574;
+  }
+  .stat .badge {
+    background: #e9f8f2;
+    color: #057556;
+    padding: 2px 9px;
+    border-radius: 20px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .stat .badge.s1 {
+    background: #fff4d5;
+    color: #995c00;
+  }
+  .stat .badge.s2 {
+    background: #ffedeb;
+    color: #bf3026;
+  }
+  .details .glyph {
+    width: 43px;
+    height: 43px;
+  }
+  .faults {
+    @apply grid grid-cols-2 gap-2 my-4;
+  }
+  .faults button {
+    @apply flex-col text-[13px] border border-line py-3 gap-2;
+  }
+  .faults svg {
+    width: 19px;
+    height: 19px;
+  }
+  .faults [aria-pressed="true"] {
+    color: #007261;
+    background: #f0fbf7;
+    border-color: #009480;
+    box-shadow: 0 0 0 0.4px #009480;
+  }
   .wide,
   .pick,
-  form input {
-    @apply w-full my-3;
+  form input,
+  select {
+    @apply w-full my-2 p-3 rounded-lg;
   }
-  .wide {
-    @apply p-3;
+  .block-panel .wide {
+    margin: 0;
   }
-  .pick {
-    @apply block text-center hover:bg-[#273854];
+  .block-panel .primary {
+    background: #162e34;
   }
-  .pick input {
-    @apply hidden;
+  .block-panel .primary:hover {
+    background: #007766;
+  }
+  .impact {
+    gap: 27px;
+    margin: 12px 0;
+  }
+  .impact-meter {
+    width: 92px;
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+  .impact-meter svg {
+    transform: rotate(-90deg);
+    width: 100%;
+    stroke: #e8eef0;
+    stroke-width: 9;
+    fill: none;
+  }
+  .impact-meter circle + circle {
+    stroke: #ea7656;
+    transition: stroke-dasharray 0.5s;
+  }
+  .impact-meter b {
+    position: absolute;
+    font-size: 21px;
+    letter-spacing: -0.7px;
+  }
+  .transport {
+    @apply sticky top-0 bg-white h-16 gap-4;
+  }
+  .transport button {
+    @apply rounded-full bg-slate-100;
+  }
+  .transport input {
+    flex: 1;
+    min-width: 35px;
+    accent-color: #008674;
+    height: 5px;
+    cursor: pointer;
+  }
+  code {
+    font-size: 12px;
+    color: #687881;
+  }
+  .empty,
+  .event {
+    @apply text-muted text-[13px] gap-3 py-2;
+  }
+  .empty span {
+    @apply font-mono text-xs text-sea bg-[#eaf8f2] px-2 py-1 rounded;
+  }
+  .event b {
+    color: var(--tone);
   }
   .overlay {
-    @apply fixed inset-0 grid place-items-center bg-slate-950/75 z-10;
+    @apply fixed inset-0 grid place-items-center bg-slate-900/30 backdrop-blur-xs z-10;
   }
   .modal {
-    @apply w-[min(94vw,500px)] max-h-[85vh] border border-divider rounded-2xl bg-panel p-5 overflow-auto shadow-2xl;
+    @apply w-[min(94vw,500px)] max-h-[85vh] border border-line rounded-2xl bg-white p-6 overflow-auto shadow-xl;
+  }
+  .pick input {
+    display: none;
+  }
+  .pick {
+    cursor: pointer;
+  }
+  .modal p {
+    margin-bottom: 12px;
   }
 }
 .s0 {
-  --tone: #45d7a5;
+  --tone: #10ac80;
 }
 .s1 {
-  --tone: #ffc16c;
+  --tone: #d48313;
 }
 .s2 {
-  --tone: #ff6f7d;
+  --tone: #da4742;
 }
 i {
-  @apply inline-block size-2 rounded-full mr-1 bg-[var(--tone)];
-  box-shadow: 0 0 8px color-mix(in srgb, var(--tone) 40%, transparent);
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 100%;
+  background: var(--tone);
 }
-/* Keep graph overrides above React Flow's unlayered defaults. */
+.glyph {
+  display: grid;
+  place-items: center;
+  background: #edeaff;
+  color: #7354c2;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 9px;
+}
+.glyph[data-type="Database"] {
+  background: #daeffd;
+  color: #1a73b6;
+}
+.glyph[data-type="Cache"] {
+  background: #ffeadf;
+  color: #d45e20;
+}
+.glyph[data-type="Gateway"] {
+  background: #d8f5ed;
+  color: #008474;
+}
+.glyph[data-type="External"] {
+  background: #fce5ee;
+  color: #b53e76;
+}
+.glyph[data-type="Frontend"] {
+  background: #e1edff;
+  color: #366bd6;
+}
 .react-flow__node-default {
-  @apply flex items-center gap-2.5 w-[185px] text-left bg-[#172236] text-slate-100 border border-[#394a64] rounded-xl p-[13px] text-sm font-semibold shadow-lg motion-safe:transition-colors;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  background: white;
+  color: #172831;
+  border: 1.3px solid #c8d3da;
+  padding: 12px;
+  border-radius: 12px;
+  box-shadow:
+    0 3px 6px #1c334210,
+    0 1px 2px #1c334208;
+  transition:
+    box-shadow 0.18s,
+    border-color 0.18s,
+    background-color 0.18s;
 }
-.react-flow__node-default svg {
-  @apply text-blue-300 shrink-0;
+.node-name {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.react-flow__node-default span {
-  @apply flex-1 wrap-anywhere;
+.node-name small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  letter-spacing: 0;
+  margin-top: 2px;
 }
-.react-flow__node-default small {
-  @apply block font-normal mt-0.5;
+.react-flow__node-default:hover,
+.react-flow__node-default.dragging {
+  box-shadow: 0 8px 22px #14384922;
+  border-color: #8ca6b4;
+}
+.react-flow__node-default.chosen {
+  border-color: #008871;
+  box-shadow:
+    0 0 0 1px #008871,
+    0 0 0 5px #0089711c;
 }
 .react-flow__node-default:is(.s1, .s2) {
   border-color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 12%, #121927);
+  background: color-mix(in srgb, var(--tone) 6%, white);
+  box-shadow: 0 0 0 1px var(--tone);
+  animation: ripple 0.78s ease-out;
 }
-.react-flow__node-default.chosen {
-  @apply outline-2 outline-blue-500 outline-offset-3;
+.react-flow__node-default.chosen:is(.s1, .s2) {
+  outline: 2px solid #1b4448;
+  outline-offset: 5px;
 }
 .react-flow__handle {
-  @apply bg-[#8aa4d2] size-[9px] border-[#172337];
+  width: 10px;
+  height: 10px;
+  border: 2px solid #94a8b1;
+  background: white;
 }
-.react-flow__controls button {
-  @apply bg-[#202e45] fill-white border-[#34425a];
+.react-flow__handle:hover {
+  background: #008674;
+}
+.react-flow__edge.signal .react-flow__edge-path {
+  stroke-dasharray: 6 8;
+  animation: upstream 0.55s linear infinite;
+}
+@keyframes upstream {
+  to {
+    stroke-dashoffset: 14;
+  }
+}
+@keyframes ripple {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone) 40%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 20px transparent;
+  }
+}
+@keyframes enter {
+  from {
+    opacity: 0.2;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.event,
+.modal,
+.details {
+  animation: enter 0.2s ease-out;
+}
+@media (max-height: 800px) {
+  .details,
+  .block-panel {
+    padding: 14px 19px;
+  }
+  .inspector-title {
+    height: 58px;
+  }
+  article {
+    grid-template-rows: 58px minmax(0, 1fr) 118px;
+  }
+  .impact-meter {
+    width: 76px;
+  }
+  .faults {
+    margin: 10px 0;
+  }
+  .faults button {
+    padding: 8px;
+  }
+  .impact {
+    margin: 5px 0;
+  }
+}
+@media (max-width: 1050px) {
+  section {
+    grid-template-columns: 1fr 300px;
+    grid-template-rows: auto 1fr;
+    height: calc(100dvh - 64px);
+  }
+  nav {
+    grid-column: 1/-1;
+    flex-direction: row;
+    padding: 4px 12px;
+    border-bottom: 1px solid #dfe5e8;
+  }
+  nav button {
+    width: auto;
+    flex-direction: row;
+  }
+  nav button:last-child {
+    margin: 0 0 0 auto;
+  }
+  nav svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+@media (max-width: 800px) {
+  header {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 9px;
+    gap: 2px;
+  }
+  .project {
+    order: 5;
+    max-width: 100%;
+    width: 100%;
+    justify-content: start;
+  }
+  .crumb {
+    display: none;
+  }
+  strong {
+    font-size: 18px;
+  }
+  header button {
+    padding: 7px;
+  }
+  section {
+    display: block;
+    height: auto;
+  }
+  article {
+    grid-template-rows: auto 53vh 124px;
+  }
+  .toolbar {
+    padding: 10px;
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+  .toolbar small {
+    display: none;
+  }
+  .toolbar button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .toolbar b {
+    font-size: 14px;
+  }
+  footer {
+    padding-inline: 12px;
+  }
+  .transport {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .tools {
+    left: 10px;
+    bottom: 10px;
+  }
+  aside {
+    border-top: 1px solid #dfe5e8;
+  }
+  .empty {
+    font-size: 12px;
+  }
+  .inspector-title {
+    height: 45px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .react-flow__edge.animated path {
-    animation: none;
+  *,
+  .react-flow__edge.signal .react-flow__edge-path,
+  .react-flow__node-default:is(.s1, .s2),
+  .details,
+  .modal,
+  .event {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.keyline {
+  position: absolute;
+  top: 18px;
+  left: 24px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #596c79;
+  font-size: 12px;
+  pointer-events: none;
+}
+.keyline span {
+  width: 22px;
+  border-top: 2px solid #93a6b3;
+}
+.keyline span + span {
+  margin-left: 12px;
+  border-top-style: dashed;
+}
+@media (max-width: 700px) {
+  article {
+    grid-template-rows: auto max(520px, 65vh) 125px;
+  }
+  .keyline {
+    left: 14px;
+    top: 9px;
+  }
+  .react-flow__node-default {
+    gap: 7px;
+    padding: 8px;
+  }
+  .node-name {
+    font-size: 16px;
+  }
+  .node-name small {
+    font-size: 14px;
   }
 }

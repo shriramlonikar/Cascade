@@ -1,12 +1,19 @@
 import { api } from "./api";
 import { Timeline, usePlayback, status, type Event } from "./Timeline";
-import { Canvas, icons } from "./Canvas";
+import { Canvas, icons, Glyph, fit } from "./Canvas";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
-  Layers,
+  Workflow,
+  Upload,
+  Pencil,
+  Unplug,
+  Timer,
+  SlidersHorizontal,
+  ArrowUpRight,
+  CircleHelp,
   Zap,
   Plus,
   History,
@@ -60,7 +67,7 @@ function App() {
     show("");
     info(found);
     confirm(!!found.size);
-    setTimeout(() => flow.fitView({ padding: 0.12 }), 120);
+    setTimeout(() => flow.fitView(fit), 120);
   }
   function edit(next: Graph) {
     const result = graph.safeParse(next);
@@ -107,29 +114,54 @@ function App() {
       show(tab);
     });
   }
+  const level = states.get(node.id) ?? 0;
+  const percent = Math.round((100 * states.size) / g.nodes.length);
+  function rename() {
+    const value = prompt("Architecture name", g.name);
+    if (value) edit({ ...g, name: value });
+  }
   return (
     <main>
-      <header className="flex flex-wrap items-center gap-2 border-b border-divider bg-panel p-2 desktop:h-[66px] desktop:px-5 desktop:gap-2.5 [&>b]:hidden desktop:[&>b]:block [&>b]:text-blue-300">
-        <strong className="flex items-center gap-2.5 text-xl font-bold tracking-tight desktop:mr-8 [&>svg]:size-7 [&>svg]:text-blue-400">
-          <Layers />
+      <header>
+        <strong>
+          <svg
+            width="30"
+            height="30"
+            viewBox="0 0 30 30"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path d="M3 10 15 3 27 10 15 17Z" fill="#16b69b" />
+            <path
+              d="m3 14 12 7 12-7M3 20l12 7 12-7"
+              stroke="#007666"
+              strokeWidth="3.5"
+              strokeLinejoin="round"
+            />
+          </svg>
           Cascade
         </strong>
-        <b>Simulator</b>
-        <button onClick={() => library("history")}>
-          <History />
-          History
+        <span className="crumb">/</span>
+        <button
+          className="project"
+          title="Rename architecture"
+          disabled={active}
+          onClick={rename}
+        >
+          {g.name}
+          <Pencil />
         </button>
         <span className="flex-1" />
-        <button onClick={() => library("designs")}>
-          <FolderOpen />
-          Saved
+        <button onClick={() => show("Import")}>
+          <Upload />
+          Import
         </button>
-        <button onClick={() => show("Import")}>Import</button>
         <button title="Export JSON" onClick={download}>
           <Download />
+          <span className="hidden md:inline">Export</span>
         </button>
         <button
-          className="primary"
+          className="save"
           disabled={review}
           onClick={() =>
             task(async () => {
@@ -142,25 +174,37 @@ function App() {
           Save
         </button>
       </header>
-      <section className="desktop:grid desktop:grid-cols-[1fr_310px] desktop:h-[calc(100dvh-66px)]">
-        <article className="grid min-w-0 min-h-0 grid-rows-[auto_60vh_145px] desktop:grid-rows-[58px_1fr_160px]">
-          <nav className="flex items-center flex-wrap gap-2 p-2 desktop:px-5 border-b border-divider bg-[#0e1521] [&>small]:hidden desktop:[&>small]:block [&>button:first-child]:text-base [&>button:first-child]:font-semibold [&>button:first-child]:bg-transparent [&>button:first-child]:border-0 [&>button:first-child]:p-0">
-            <button
-              title="Rename architecture"
-              disabled={active}
-              onClick={() => {
-                const name = prompt("Architecture name", g.name);
-                if (name) edit({ ...g, name });
-              }}
-            >
-              {g.name} ▾
-            </button>
-            <small>{g.nodes.length} services</small>
+      <section>
+        <nav>
+          <button aria-current="page" onClick={() => flow.fitView(fit)}>
+            <Workflow />
+            Canvas
+          </button>
+          <button onClick={() => library("designs")}>
+            <FolderOpen />
+            Saved
+          </button>
+          <button onClick={() => library("history")}>
+            <History />
+            History
+          </button>
+          <button
+            title="How to use Cascade"
+            onClick={() => show("Canvas guide")}
+          >
+            <CircleHelp />
+            Guide
+          </button>
+        </nav>
+        <article>
+          <div className="toolbar">
+            <div>
+              <b>Architecture</b>
+              <small>
+                {g.nodes.length} services · {g.edges.length} connections
+              </small>
+            </div>
             <span className="flex-1" />
-            <button disabled={active} onClick={() => show("Add service")}>
-              <Plus />
-              Service
-            </button>
             <button
               disabled={review}
               onClick={() =>
@@ -173,7 +217,15 @@ function App() {
               <ChartNoAxesColumn />
               Analyze all
             </button>
-          </nav>
+            <button
+              disabled={active}
+              className="outline-btn"
+              onClick={() => show("Add service")}
+            >
+              <Plus />
+              Add service
+            </button>
+          </div>
           <Canvas
             g={g}
             set={set}
@@ -186,148 +238,198 @@ function App() {
           />
           <Timeline playback={playback} name={name} />
         </article>
-        <aside className="overflow-auto bg-panel p-5 border-divider border-t desktop:border-l desktop:border-t-0 wrap-anywhere">
-          <label>Service inspector</label>
-          <h2>{node.name}</h2>
-          <p className={"s" + (states.get(node.id) || 0)}>
-            <i /> {status[states.get(node.id) || 0]} · {node.type}
-          </p>
-          {!active && (
-            <div className="flex items-center gap-2.5">
-              <button
-                onClick={() => {
-                  const name = prompt("Service name", node.name);
-                  if (name)
+        <aside>
+          <div className="inspector-title">
+            <SlidersHorizontal />
+            Inspector
+          </div>
+          <div className="details" key={node.id}>
+            <div className="flex items-center gap-3">
+              <Glyph type={node.type} />
+              <div className="min-w-0 flex-1">
+                <h2>{node.name}</h2>
+                <small>{node.type}</small>
+              </div>
+              {!active && (
+                <>
+                  <button
+                    title="Rename service"
+                    onClick={() => {
+                      const value = prompt("Service name", node.name);
+                      if (value)
+                        edit({
+                          ...g,
+                          nodes: g.nodes.map((n) =>
+                            n === node ? { ...n, name: value } : n,
+                          ),
+                        });
+                    }}
+                  >
+                    <Pencil />
+                  </button>
+                  <button
+                    title="Delete service"
+                    disabled={g.nodes.length === 1}
+                    onClick={() =>
+                      edit({
+                        ...g,
+                        nodes: g.nodes.filter((n) => n !== node),
+                        edges: g.edges.filter(
+                          (e) => e.source !== node.id && e.target !== node.id,
+                        ),
+                      })
+                    }
+                  >
+                    <Trash2 />
+                  </button>
+                </>
+              )}
+            </div>
+            <div className="stat">
+              Status{" "}
+              <span className={"badge s" + level}>
+                <i />
+                {status[level]}
+              </span>
+            </div>
+            <div className="stat">
+              Used by{" "}
+              <span>
+                {incoming.length
+                  ? incoming.map((e) => (
+                      <button key={e.source} onClick={() => select(e.source)}>
+                        {name(e.source)}
+                        <ArrowUpRight />
+                      </button>
+                    ))
+                  : "None"}
+              </span>
+            </div>
+            <div className="stat">
+              Dependencies <span>{outgoing.length}</span>
+            </div>
+            {outgoing.map((e) => (
+              <div
+                className="flex items-center gap-1 my-2.5 [&>button]:p-1.5 [&>button]:text-[11px]"
+                key={e.target}
+              >
+                {name(e.target)}
+                <span className="flex-1" />
+                <button
+                  disabled={active}
+                  onClick={() =>
                     edit({
                       ...g,
-                      nodes: g.nodes.map((n) =>
-                        n === node ? { ...n, name } : n,
+                      edges: g.edges.map((a) =>
+                        a === e ? { ...a, optional: !a.optional } : a,
                       ),
-                    });
-                }}
-              >
-                Rename
-              </button>
-              <button
-                title="Delete service"
-                disabled={g.nodes.length === 1}
-                onClick={() =>
-                  edit({
-                    ...g,
-                    nodes: g.nodes.filter((n) => n !== node),
-                    edges: g.edges.filter(
-                      (e) => e.source !== node.id && e.target !== node.id,
-                    ),
-                  })
-                }
-              >
-                <Trash2 />
-              </button>
-            </div>
-          )}
-          <hr />
-          <label>Depends on · {outgoing.length}</label>
-          {outgoing.map((e) => (
-            <div
-              className="flex items-center gap-1 my-2.5 [&>button]:p-1.5 [&>button]:text-[11px]"
-              key={e.target}
-            >
-              {name(e.target)}
-              <span className="flex-1" />
-              <button
-                disabled={active}
-                onClick={() =>
-                  edit({
-                    ...g,
-                    edges: g.edges.map((a) =>
-                      a === e ? { ...a, optional: !a.optional } : a,
-                    ),
-                  })
-                }
-              >
-                {e.optional ? "Optional" : "Required"}
-              </button>
-              <button
-                disabled={active}
-                title="Disconnect"
-                onClick={() =>
-                  edit({ ...g, edges: g.edges.filter((a) => a !== e) })
-                }
-              >
-                <X />
-              </button>
-            </div>
-          ))}
-          <p>
-            Used by{" "}
-            {incoming.map((e) => name(e.source)).join(", ") || "no services"}
-          </p>
-          {!active && (
-            <small>
-              Drag from a lower port to an upper port to connect a dependency.
-            </small>
-          )}
-          <hr />
-          {review ? (
-            <>
-              <label>Review inferred architecture</label>
-              <p>
-                Services are grouped by package. Check inferred links and add
-                missing connections across packages before sending the graph to
-                the local API.
-              </p>
-              {[...evidence].map(([k, v]) => (
-                <p key={k}>
-                  {k} · {v}
+                    })
+                  }
+                >
+                  {e.optional ? "Optional" : "Required"}
+                </button>
+                <button
+                  disabled={active}
+                  title="Disconnect"
+                  onClick={() =>
+                    edit({ ...g, edges: g.edges.filter((a) => a !== e) })
+                  }
+                >
+                  <X />
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="block-panel">
+            {review ? (
+              <>
+                <label>Review inferred architecture</label>
+                <p>
+                  Services are grouped by package. Check inferred links and add
+                  missing connections across packages before sending the graph
+                  to the local API.
                 </p>
-              ))}
-              <button className="primary wide" onClick={() => confirm(false)}>
-                Confirm architecture
+                {[...evidence].map(([k, v]) => (
+                  <p key={k}>
+                    {k} · {v}
+                  </p>
+                ))}
+                <button className="primary wide" onClick={() => confirm(false)}>
+                  Confirm architecture
+                </button>
+              </>
+            ) : active ? (
+              <button className="wide" onClick={restore}>
+                <RotateCcw />
+                Restore all
               </button>
-            </>
-          ) : active ? (
-            <button className="wide" onClick={restore}>
-              <RotateCcw />
-              Restore all
-            </button>
-          ) : (
-            <>
-              <label>Failure type</label>
-              <select value={fault} onChange={(e) => choose(+e.target.value)}>
-                <option value="2">Service crash</option>
-                <option value="1">High latency</option>
-              </select>
-              <button
-                className="primary wide"
-                onClick={() =>
-                  task(async () => {
-                    const run = await api("run", {
-                      graph: g,
-                      root: node.id,
-                      level: fault,
-                    });
-                    start(run.events, run.persisted);
-                  })
-                }
-              >
-                <Zap />
-                Inject failure
-              </button>
-            </>
-          )}
-          <hr />
-          <label>Blast radius</label>
-          <h1>{Math.round((100 * states.size) / g.nodes.length)}%</h1>
-          <progress max={g.nodes.length} value={states.size} />
-          <p>
-            {states.size} of {g.nodes.length} services affected
-          </p>
-          {status.map((s, i) => (
-            <p className={"s" + i} key={s}>
-              <i /> {s} ·{" "}
-              {g.nodes.filter((n) => (states.get(n.id) || 0) === i).length}
+            ) : (
+              <>
+                <h3>Failure injection</h3>
+                <div className="faults">
+                  <button aria-pressed={fault === 2} onClick={() => choose(2)}>
+                    <Unplug />
+                    Service crash
+                  </button>
+                  <button aria-pressed={fault === 1} onClick={() => choose(1)}>
+                    <Timer />
+                    High latency
+                  </button>
+                </div>
+                <button
+                  className="primary wide"
+                  onClick={() =>
+                    task(async () => {
+                      const run = await api("run", {
+                        graph: g,
+                        root: node.id,
+                        level: fault,
+                      });
+                      start(run.events, run.persisted);
+                    })
+                  }
+                >
+                  <Zap />
+                  Inject failure
+                </button>
+              </>
+            )}
+          </div>
+          <div className="block-panel">
+            <h3>Blast radius</h3>
+            <div className="impact">
+              <div className="impact-meter">
+                <svg viewBox="0 0 100 100">
+                  <circle cx="50" cy="50" r="43" />
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="43"
+                    pathLength="100"
+                    strokeDasharray={percent + " 100"}
+                  />
+                </svg>
+                <b>{percent}%</b>
+              </div>
+              <div className="flex-1">
+                {status.map((s, i) => (
+                  <div className={"stat s" + i} key={s}>
+                    <i />
+                    {s}
+                    <b>
+                      {
+                        g.nodes.filter((n) => (states.get(n.id) || 0) === i)
+                          .length
+                      }
+                    </b>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <p>
+              {states.size} of {g.nodes.length} services affected
             </p>
-          ))}
+          </div>
         </aside>
       </section>
       {mode && (
@@ -340,7 +442,24 @@ function App() {
                 <X />
               </button>
             </div>
-            {mode === "Import" ? (
+            {mode === "Canvas guide" ? (
+              <>
+                <p>
+                  Drag services to arrange the canvas. Connect an output port to
+                  an input port to add a dependency. Select a service to toggle
+                  required or optional links in the inspector.
+                </p>
+                <p>
+                  Arrows point to dependencies. Failures travel in reverse. An
+                  optional dependency can degrade its consumer without taking it
+                  offline.
+                </p>
+                <p>
+                  Inject a failure and scrub the timeline. Restore all returns
+                  to editing.
+                </p>
+              </>
+            ) : mode === "Import" ? (
               <>
                 <p>Replaces the canvas. Save your edits first.</p>
                 <label className="pick">
@@ -382,14 +501,20 @@ function App() {
                     id,
                     name: String(f.get("name")).trim(),
                     type: String(f.get("type")),
-                    x: -215,
-                    y: g.nodes.length * 26,
+                    x: -235,
+                    y:
+                      Math.max(
+                        -115,
+                        ...g.nodes
+                          .filter((a) => a.x === -235)
+                          .map((a) => a.y ?? 0),
+                      ) + 115,
                   };
                   if (!n.name) return;
                   edit({ ...g, nodes: [...g.nodes, n] });
                   select(id);
                   show("");
-                  setTimeout(() => flow.fitView(), 100);
+                  setTimeout(() => flow.fitView(fit), 100);
                 }}
               >
                 <input
@@ -448,7 +573,7 @@ function App() {
       {message && (
         <div
           role="alert"
-          className="fixed bottom-6 left-5 z-20 rounded-xl bg-slate-700 p-4 max-w-[80vw] max-h-[40vh] overflow-auto"
+          className="fixed bottom-6 left-5 z-20 rounded-xl bg-slate-800 text-white p-4 max-w-[80vw] max-h-[40vh] overflow-auto"
         >
           {message}
         </div>

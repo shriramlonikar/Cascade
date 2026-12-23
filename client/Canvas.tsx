@@ -1,6 +1,26 @@
-import React from "react";
-import { ReactFlow, Controls, Background, MarkerType } from "@xyflow/react";
-import { Database, Globe, Server, Cloud, Layers, Activity } from "lucide-react";
+import React, { useLayoutEffect, useMemo, useState } from "react";
+import {
+  ReactFlow,
+  Background,
+  MarkerType,
+  Position,
+  useNodesState,
+  useReactFlow,
+  type Node,
+} from "@xyflow/react";
+import {
+  Database,
+  Globe,
+  Server,
+  Cloud,
+  Layers,
+  Network,
+  Plus,
+  Minus,
+  Scan,
+  MousePointer2,
+  Hand,
+} from "lucide-react";
 import type { Graph } from "../shared/graph";
 import { status, type Event } from "./Timeline";
 export const icons: Record<string, typeof Server> = {
@@ -9,8 +29,24 @@ export const icons: Record<string, typeof Server> = {
   External: Cloud,
   Service: Server,
   Cache: Layers,
-  Gateway: Activity,
+  Gateway: Network,
 };
+export function Glyph({ type }: { type: string }) {
+  const Icon = Object.hasOwn(icons, type) ? icons[type] : Server;
+  return (
+    <span className="glyph" data-type={type}>
+      <Icon size={19} strokeWidth={1.8} />
+    </span>
+  );
+}
+export const fit = {
+  padding: { x: "4%", top: "7%", bottom: "15%" },
+  maxZoom: 1.3,
+} as const;
+const portrait = window.matchMedia("(max-width: 700px)");
+function project(x: number, y: number, vertical: boolean) {
+  return vertical ? { x: y * 1.31, y: x * 0.5 } : { x, y };
+}
 export function Canvas({
   g,
   set,
@@ -30,62 +66,120 @@ export function Canvas({
   seen: Event[];
   active: boolean;
 }) {
-  const nodes = g.nodes.map((n, i) => {
-    const Icon = icons[n.type] ?? Server,
-      level = states.get(n.id) || 0;
-    return {
-      id: n.id,
-      position: { x: n.x ?? (i % 3) * 225, y: n.y ?? Math.floor(i / 3) * 128 },
-      className: "s" + level + (node.id === n.id ? " chosen" : ""),
-      data: {
-        label: (
-          <>
-            <Icon size={20} />
-            <span>
-              {n.name}
-              <small>{n.type}</small>
-            </span>
-            <i title={status[level]} />
-          </>
-        ),
-      },
+  const flow = useReactFlow();
+  const [vertical, orient] = useState(portrait.matches);
+  useLayoutEffect(() => {
+    const change = () => {
+      orient(portrait.matches);
+      requestAnimationFrame(() => flow.fitView(fit));
     };
-  });
+    portrait.addEventListener("change", change);
+    return () => portrait.removeEventListener("change", change);
+  }, [flow]);
+  const [pan, hand] = useState(false);
+  const [zoom, scale] = useState(100);
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
+  // Retain Flow's measurements and transient drag positions between graph edits.
+  useLayoutEffect(() => {
+    setNodes((old) =>
+      g.nodes.map((n, i) => {
+        const previous = old.find((a) => a.id === n.id);
+        const level = states.get(n.id) ?? 0;
+        return {
+          ...previous,
+          id: n.id,
+          width: 182,
+          height: 74,
+          position: project(
+            n.x ?? Math.floor(i / 3) * 254,
+            n.y ?? (i % 3) * 158,
+            vertical,
+          ),
+          sourcePosition: vertical ? Position.Bottom : Position.Right,
+          targetPosition: vertical ? Position.Top : Position.Left,
+          className: "s" + level + (node.id === n.id ? " chosen" : ""),
+          data: {
+            label: (
+              <>
+                <Glyph type={n.type} />
+                <span className="node-name" title={n.name}>
+                  {n.name}
+                  <small>{n.type}</small>
+                </span>
+                <i title={status[level]} />
+              </>
+            ),
+          },
+        };
+      }),
+    );
+  }, [g.nodes, node.id, states, setNodes, vertical]);
+  const edges = useMemo(
+    () =>
+      g.edges.map((e) => {
+        const hit = [...seen]
+          .reverse()
+          .find((a) => a.id === e.source && a.cause === e.target);
+        const stroke = hit
+          ? hit.level === 2
+            ? "#d9493f"
+            : "#d88c21"
+          : "#90a0ac";
+        return {
+          ...e,
+          id: e.source + ":" + e.target,
+          animated: !!hit,
+          className: hit ? "signal" : "",
+          style: {
+            stroke,
+            strokeWidth: hit ? 2.6 : 1.7,
+            strokeDasharray: e.optional && !hit ? "5 5" : undefined,
+          },
+          markerEnd: {
+            type: MarkerType.ArrowClosed,
+            color: stroke,
+            width: 14,
+            height: 14,
+          },
+        };
+      }),
+    [g.edges, seen],
+  );
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? 0
+    : 240;
   return (
-    <div className="relative min-h-0">
+    <div className="board">
       <ReactFlow
         nodes={nodes}
-        edges={g.edges.map((e) => {
-          const hit = seen.some(
-            (a) => a.id === e.source && a.cause === e.target,
-          );
-          return {
-            ...e,
-            id: e.source + ":" + e.target,
-            type: "smoothstep",
-            animated: hit,
-            style: {
-              stroke: hit ? "#f69959" : "#536686",
-              strokeWidth: 2,
-              strokeDasharray: e.optional ? "5 5" : undefined,
-            },
-            markerEnd: { type: MarkerType.ArrowClosed, color: "#849aba" },
-          };
-        })}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        deleteKeyCode={null}
         fitView
-        fitViewOptions={{ padding: 0.12 }}
-        minZoom={0.2}
-        nodesDraggable={!active}
-        nodesConnectable={!active}
+        fitViewOptions={fit}
+        minZoom={0.15}
+        maxZoom={2}
+        onMove={(_, v) => scale(Math.round(v.zoom * 100))}
+        nodesDraggable={!active && !pan}
+        nodesConnectable={!active && !pan}
+        elementsSelectable={false}
         onNodeClick={(_, n) => select(n.id)}
-        onNodeDrag={(_, n) =>
+        onNodeDragStop={(_, n) => {
+          select(n.id);
           set((prev) => ({
             ...prev,
             nodes: prev.nodes.map((a) =>
-              a.id === n.id ? { ...a, ...n.position } : a,
+              a.id === n.id
+                ? {
+                    ...a,
+                    ...(vertical
+                      ? { x: n.position.y * 2, y: n.position.x / 1.31 }
+                      : n.position),
+                  }
+                : a,
             ),
-          }))
-        }
+          }));
+        }}
         onConnect={(c) =>
           edit({
             ...g,
@@ -96,11 +190,55 @@ export function Canvas({
           })
         }
       >
-        <Background color="#35425b" gap={18} />
-        <Controls showInteractive={false} />
+        <Background color="#cdd5d9" gap={19} size={1.1} />
       </ReactFlow>
-      <div className="absolute right-5 top-1 desktop:top-4 text-xs text-slate-400 pointer-events-none">
-        → Required　┄ Optional
+      <div className="keyline">
+        <span />
+        Required
+        <span />
+        Optional
+      </div>
+      <div className="tools">
+        <button
+          title="Select and move services"
+          aria-pressed={!pan}
+          onClick={() => hand(false)}
+        >
+          <MousePointer2 />
+        </button>
+        <button
+          title="Pan canvas"
+          aria-pressed={pan}
+          onClick={() => hand(true)}
+        >
+          <Hand />
+        </button>
+        <em />
+        <button
+          title="Zoom out"
+          onClick={() => flow.zoomOut({ duration: motion })}
+        >
+          <Minus />
+        </button>
+        <button
+          title="Reset zoom"
+          onClick={() => flow.zoomTo(1, { duration: motion })}
+        >
+          {zoom}%
+        </button>
+        <button
+          title="Zoom in"
+          onClick={() => flow.zoomIn({ duration: motion })}
+        >
+          <Plus />
+        </button>
+        <em />
+        <button
+          title="Fit architecture"
+          onClick={() => flow.fitView({ ...fit, duration: motion })}
+        >
+          <Scan />
+        </button>
       </div>
     </div>
   );
