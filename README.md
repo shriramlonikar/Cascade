@@ -1,61 +1,121 @@
 # Cascade
-Explore how a service failure affects an application. Work in progress.
 
-- client/ handles local file inspection, graph editing and playback. Only send reviewed graph data to the API.
-- shared/graph.ts validates the JSON import format. Edges point from consumer to dependency.
-- server/ owns deterministic propagation and MongoDB incident snapshots.
+**Simulate a service outage and trace its effects through a dependency graph.**
 
-Required failures propagate failure. Optional failures propagate degradation. Degradation spreads as degradation. Severity only increases during a run. Replay starts from a healthy snapshot.
+A customer sees a checkout error. The payments service is healthy. Where did the failure start? In Cascade’s commerce example, a database outage reaches the storefront through inventory, orders and the API gateway. You can rewind to the first symptom, change a dependency and run the same experiment again.
+
+Cascade is a local MERN application. It simulates faults in a model and never interrupts real services.
+
+![Cascade showing the MongoDB outage at four seconds, with five affected services and three healthy ones](docs/screenshots/outage.png)
+
+[Run locally](#run-locally) · [Try the demo](#try-the-demo) · [Technical notes and tests](docs/ENGINEERING.md) · [Code0 activity log](docs/CODE0_USAGE.md)
 
 ## Run locally
-Use Node 22.13+, npm and MongoDB 8. From the repository root run `npm ci`. In PowerShell start MongoDB in a separate terminal:
 
-    New-Item -ItemType Directory -Force .data/local
-    mongod --dbpath .data/local --bind_ip 127.0.0.1 --port 27020
+Use Node.js 22.13 or later, npm, Git and a local MongoDB server. The project was tested with Node.js 22.13, npm 10.9 and MongoDB 8. Chrome is recommended for folder imports and required for the browser tests.
 
-In another terminal:
+```sh
+git clone https://github.com/shriramlonikar/Cascade.git
+cd Cascade
+npm ci
+```
 
-    $env:MONGODB_URI = "mongodb://127.0.0.1:27020/cascade"
-    npm run dev
+**Terminal 1** — start a dedicated MongoDB instance from the repository root. Skip this step if you already have a running MongoDB server.
 
-Open http://127.0.0.1:5173. Without MONGODB_URI the default port is 27019. For production assets use npm run build then npm start with the same environment. This is a local single-user app without authentication. Do not expose it publicly.
+```powershell
+# Windows PowerShell
+New-Item -ItemType Directory -Force .data/local
+mongod --dbpath .data/local --bind_ip 127.0.0.1 --port 27019
+```
 
-## Try Cascade
-Select MongoDB in Commerce platform, then Inject failure. Five of eight nodes are affected. Scrub the simulated seconds, restore all and open History to replay. Analyze all ranks individual crashes by failed count then affected count. Each edge takes one simulated second. Restoration resets the view. Save creates a new snapshot. History and Saved show the latest 30 records each.
+On macOS or Linux, use `mkdir -p .data/local` in place of `New-Item` and run the same `mongod` command.
 
-Use Import for the template, [example JSON](docs/example.json) or a local JS/TS folder. Inspect inferred services and adjust links before confirming. Drag from the bottom of a consumer to the top of its dependency. Click a dependency's Required/Optional button to toggle it. Export with the download icon.
+**Terminal 2** — from the repository root, start the API and React development server together.
 
-## Python FastAPI folder import
+```sh
+npm run dev
+```
 
-Choose Import → Local project folder and select the parent of the frontend and backend directories, or select a standalone Python service. The scanner looks for FastAPI app creation in Python source and groups files by the nearest pyproject.toml, requirements.txt or package.json. It recognizes common SQLAlchemy PostgreSQL and SQLite configurations, direct PostgreSQL connections, MongoDB clients and Redis clients. It skips hidden paths including .env and .venv. It never starts Python or connects to the discovered services.
+Open [Cascade](http://127.0.0.1:5173/) and check [database health](http://127.0.0.1:5173/api/health). A connected database returns `{"connected":true}`.
 
-Matching Next.js proxy paths and FastAPI router prefixes can suggest a link when exactly one backend matches. Review these assumptions before simulation. Dynamic configuration, custom wrappers and multiple apps sharing one package may need manual correction. Only graph data is sent for analysis.
+The default URI is `mongodb://127.0.0.1:27019/cascade`. For an existing instance on port 27017, set `MONGODB_URI` in Terminal 2 **before** starting the app. Use `$env:MONGODB_URI = "mongodb://127.0.0.1:27017/cascade"` in PowerShell or `export MONGODB_URI="mongodb://127.0.0.1:27017/cascade"` in a POSIX shell. The server reads the process environment directly.
 
-## Limits
-The folder scanner loads the TypeScript parser on demand (about 1 MB compressed) to inspect JS/TS imports and literal require calls. JavaScript packages are identified by package.json. A dependency declaration alone does not create a node. Review inferred links within each package, check proxy links and connect remaining packages manually and check for shared databases. Multiple processes in one package can be merged, and import references do not prove runtime use. It skips files over 300 KB, limits scanned content to 12 MB and ignores hidden paths, vendor and common build directories. No source upload. Graph names and topology are stored locally when saved or simulated. Remove sensitive labels. Graphs support 50 nodes and 200 links. Results model the reviewed graph, with no live fault injection.
+If MongoDB is offline, you can still edit, export, simulate and analyze. Saving and history require a connection. Unsaved incidents must be rerun after reconnection.
 
-## Verification
-Run npm test for unit tests. With Chrome installed and Cascade running, node smoke.mjs exercises simulation and history and creates one demo incident. Run node smoke-import.mjs to test folder import and inspect the graph request with temporary sample services. See [Code0 review log](docs/CODE0_USAGE.md).
+## Try the demo
 
-## Code0 development experience
+1. Open **Commerce platform**, select **MongoDB** and leave **Service crash** selected. Keep auto-recovery off.
+2. Click **Inject failure**. At T+2s, Order Service has failed. At T+4s, Storefront fails. Five of eight services are affected, shown as **63%** after rounding.
+3. Scrub the timeline back to T+1s. Only MongoDB and Inventory should be affected. Choose **Restore all** to return to editing.
+4. Crash **Redis** instead. The dashed connection is optional, so Auth Service degrades and continues operating. Compare the two incidents in **History**.
+5. Choose **Analyze all** to rank every possible single-service crash by failed count, then total affected.
 
-[Activity 1 — architecture review](docs/CODE0_USAGE.md) covers how Code0 helped identify four issues and how they were independently verified. Simulations can run while MongoDB is offline. Unsaved timelines are temporary and will not be added to history automatically.
+![Healthy commerce graph with the service inspector, failure controls and timeline](docs/screenshots/workspace.png)
 
-[Activity 2 — architecture discovery](docs/CODE0_USAGE.md#2-package-aware-architecture-discovery) describes Code0’s design guidance for separating services and filtering false positives, followed by independent implementation and browser verification.
+## Model your own system
 
-## Failure injection
+- **Edit the graph.** Select **Add service**, then drag from the consumer’s right port to the dependency’s left port. On narrow screens, drag from bottom to top. Select the consumer to change **Required** to **Optional** or click **×** to disconnect.
+- **Import a project.** Choose **Import → Local project folder** and select the common root of your frontend and backend. The browser inspects JavaScript, TypeScript and Python FastAPI source. Review inferred services and links before confirming. The importer neither executes project code nor uploads source files. Graph labels and topology are sent to the local API for analysis, simulation and saving.
+- **Exchange diagrams.** Load the [sample JSON](docs/example.json) using **Import → Cascade JSON**. Export downloads a portable graph. **Save** creates a design snapshot. **Saved** opens designs, while **History** replays incidents using the graph stored at the time of the run.
 
-Select Order Service in Commerce platform to try all six scenarios. The inspector filters choices by service type. Click a connection to preselect its network partition. The graph and logs model a single injected fault at a time.
+### Six failure scenarios
 
-| Scenario | Simulated rule |
+Select **Order Service** to see all six options. The inspector filters choices by service type and available connections.
+
+| Scenario | What happens in the model |
 | --- | --- |
-| Service crash | Immediate failure |
-| High latency | Immediate degradation. A response time at or above the deadline fails at the deadline, rounded up to a whole second. |
-| Request timeout | Requests stall immediately, then fail after the chosen wait. |
-| Network partition | Cut one directed connection. Its consumer fails for a required link or degrades for an optional link. Other clients retain access to the dependency. |
-| CPU overload | Immediate degradation. A peak of 95% or above causes failure at three seconds. Available on managed backend components. |
-| Rate limiting | Degrade for partial rejection, fail for 100% rejection. Available on gateways, services and external APIs. |
+| Service crash | The selected service fails immediately. |
+| High latency | The service degrades. A response at or above its deadline fails when the deadline expires, rounded up to a whole second. |
+| Request timeout | The service degrades while waiting and fails after the chosen delay. |
+| Network partition | Click a link to isolate it. Its consumer fails on a required link or degrades on an optional one. |
+| CPU overload | The service degrades. At 95% peak load or higher, it fails after three seconds. |
+| Rate limiting | Partial rejection degrades the service. Rejecting all requests causes failure. |
 
-Each hop takes one simulated second. These thresholds are modeling assumptions. No real requests, resource loads or network changes occur. Auto-recovery is optional. At the chosen second all affected nodes recover simultaneously and pending events are cancelled, including events due at that second. The inspector shows current impact. Stored totals count services affected or failed at any point. History replays stored events, including older runs without a fault configuration.
+**Auto-recover** restores all affected services at the chosen simulated second. Recovery takes precedence over pending failures, including those due at that same second.
 
-With Chrome and MongoDB running, run node smoke-faults.mjs to exercise six demo incidents and replay.
+## Architecture and technologies
+
+```mermaid
+flowchart LR
+  F[Local project files] -->|Browser only| UI[React and React Flow]
+  UI -->|Graph and failure settings| API[Express on Node.js]
+  API --> SIM[Simulation engine]
+  SIM -->|Ordered events| API
+  API -->|Timeline and impact| UI
+  API <-->|Mongoose| DB[(MongoDB)]
+```
+
+| Layer | Responsibilities |
+| --- | --- |
+| [Client](client/) | React 19, React Flow, Tailwind CSS 4 and Vite 6 power editing, discovery, playback and visualization. |
+| [Shared contracts](shared/) | TypeScript and Zod define graph structure and failure settings. |
+| [Server](server/) | Express 5 on Node.js validates requests, computes timelines and ranks crash scenarios. |
+| [Persistence](server/models.ts) | Mongoose 8 stores designs and incident snapshots in MongoDB. |
+| [Tests](docs/ENGINEERING.md#verification) | Vitest exercises discovery, the engine, models and HTTP endpoints. Playwright Core drives Chrome against the running application. |
+
+## Tests and production build
+
+```sh
+npm test
+npm run build
+```
+
+To serve the compiled client, stop the development server and run `npm start` from the same terminal. Both modes use port 5173. The [verification guide](docs/ENGINEERING.md#verification) includes browser commands, expected results and troubleshooting.
+
+## Development with Code0
+
+I used the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) with the Codex provider for three development activities. The [activity log](docs/CODE0_USAGE.md) includes screenshots, independent checks and outcomes.
+
+| Activity | Code0 contribution | What I verified and the outcome |
+| --- | --- | --- |
+| 1. Architecture review | Flagged persistence coupling and inconsistent event ordering. | Reversed the edges of a diamond graph and tested failed database writes. Simultaneous signals now resolve consistently, and an unsaved run can still play. |
+| 2. Project discovery | Proposed grouping source files by package and distinguishing declarations from imports. | Tested two Express apps with separate dependencies. The importer now preserves both services and ignores declaration-only integrations. |
+| 3. Simulation and replay review | Flagged invalid historical events and stale partition selection. | Reproduced both cases in Chrome. Documented the exact triggers and workarounds below. Both remain open at the reviewed revision. |
+
+## Known limitations
+
+- This is a single-user localhost app without authentication. Keep it bound to loopback. Use a separate database for testing.
+- A run models one injected fault and one second per dependency hop. The thresholds are assumptions. The inspector shows current impact, while stored totals count services affected at any point.
+- Static discovery can miss dynamic imports, custom wrappers and shared databases. Graphs are limited to 50 services and 200 connections. See [discovery limits](docs/ENGINEERING.md#discovery).
+- **Partition selection.** Navigating through **Used by** after choosing an edge can select a different link. Click the intended edge again and verify both endpoints before injection.
+- **Historical replay.** A malformed older record referencing a missing node can inflate the affected count. If the graph and count disagree, rerun the scenario from a verified design. [Reproduction details](docs/CODE0_USAGE.md#3-simulation-and-replay-review).
